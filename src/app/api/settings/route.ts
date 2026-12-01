@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { INITIAL_SETTINGS } from '@/lib/mockData';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 import { WebsiteSettings } from '@/lib/types';
+import { isAdminAuthenticated } from '@/lib/serverAuth';
 
 function mapDbSettingsToModel(row: any): WebsiteSettings {
   return {
@@ -43,6 +44,9 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  if (!isAdminAuthenticated()) {
+    return NextResponse.json({ error: 'Unauthorized: Admin authentication required' }, { status: 401 });
+  }
   try {
     const body = await request.json();
     const updates: Record<string, any> = {

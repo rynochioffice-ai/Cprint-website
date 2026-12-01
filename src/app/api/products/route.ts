@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { PRODUCTS } from '@/lib/mockData';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 import { Product, CustomizationField } from '@/lib/types';
+import { isAdminAuthenticated } from '@/lib/serverAuth';
 
 function safeParseArray(val: any): string[] {
   if (Array.isArray(val)) {
@@ -113,6 +114,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!isAdminAuthenticated()) {
+    return NextResponse.json({ error: 'Unauthorized: Admin authentication required' }, { status: 401 });
+  }
   try {
     const product = await request.json();
     if (!product.name || !product.basePrice) {

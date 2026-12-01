@@ -22,6 +22,10 @@ export default function CartPage() {
     updateQuantity,
     removeItem,
     clearCart,
+    couponCode: appliedCouponCode,
+    applyCoupon,
+    removeCoupon,
+    discountAmount,
     subtotal,
     customizationTotal,
     shippingFee,
@@ -30,24 +34,22 @@ export default function CartPage() {
     totalItemCount,
   } = useCart();
 
-  const [couponCode, setCouponCode] = useState('');
-  const [couponApplied, setCouponApplied] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
-  const [discountAmount, setDiscountAmount] = useState(0);
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
     setCouponError('');
-    if (couponCode.toUpperCase().trim() === 'RYNOCHI10') {
-      const discount = Math.round(subtotal * 0.1);
-      setDiscountAmount(discount);
-      setCouponApplied(true);
+    const result = applyCoupon(couponInput);
+    if (!result.valid) {
+      setCouponError(result.error || 'Invalid coupon code. Try "RYNOCHI10"');
     } else {
-      setCouponError('Invalid coupon code. Try "RYNOCHI10"');
+      setCouponInput('');
     }
   };
 
-  const netPayable = Math.max(0, finalTotal - discountAmount);
+  const couponApplied = Boolean(appliedCouponCode);
+  const netPayable = finalTotal;
 
   if (!isLoaded) {
     return (
@@ -238,8 +240,17 @@ export default function CartPage() {
 
                   {couponApplied && (
                     <div className="flex justify-between text-emerald-400 font-semibold pt-1 border-t border-[#EBDDB4]">
-                      <span>Discount (RYNOCHI10):</span>
-                      <span>-{formatCurrency(discountAmount)}</span>
+                      <span>Discount ({appliedCouponCode}):</span>
+                      <div className="flex items-center gap-2">
+                        <span>-{formatCurrency(discountAmount)}</span>
+                        <button
+                          type="button"
+                          onClick={removeCoupon}
+                          className="text-[10px] text-rose-400 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -259,8 +270,8 @@ export default function CartPage() {
                   <div className="flex gap-2">
                     <input
                       type="text"
-                      value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value)}
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value)}
                       placeholder="e.g. RYNOCHI10"
                       className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] text-xs uppercase placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                     />
@@ -274,7 +285,7 @@ export default function CartPage() {
                   {couponError && <p className="text-[11px] text-rose-400 mt-1">{couponError}</p>}
                   {couponApplied && (
                     <p className="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
-                      <Tag className="w-3 h-3" /> Coupon RYNOCHI10 applied (10% discount)!
+                      <Tag className="w-3 h-3" /> Coupon {appliedCouponCode} applied (10% discount)!
                     </p>
                   )}
                 </form>

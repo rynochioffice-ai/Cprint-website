@@ -55,8 +55,8 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
   const [quantity, setQuantity] = useState(product.minOrderQty || 1);
   const [activeTab, setActiveTab] = useState<'preview' | 'specs'>('preview');
 
-  // Handle Logo Upload with validation
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Logo Upload with validation & CDN upload
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setUploadError(null);
     const file = e.target.files?.[0];
     if (!file) return;
@@ -80,6 +80,24 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
       previewUrl: objectUrl,
       name: file.name,
     });
+
+    // Upload to CDN / server so admin panel receives downloadable permanent URL
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('bucket', 'product-images');
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (res.ok && data?.url) {
+        setUploadedLogo({
+          file,
+          previewUrl: data.url,
+          name: file.name,
+        });
+      }
+    } catch {
+      // Keep local preview fallback if offline
+    }
   };
 
   // Pricing calculations

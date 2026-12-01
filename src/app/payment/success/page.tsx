@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { CheckCircle2, Package, ArrowRight, MessageCircle, Printer, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import Logo from '@/components/brand/Logo';
-import { getStoredOrders } from '@/lib/store';
+import { getStoredOrders, saveStoredOrders } from '@/lib/store';
 import { Order } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
@@ -29,12 +29,34 @@ function PaymentSuccessContent() {
       // Ignored if canvas-confetti is not loaded
     }
 
-    // Load order from store
+    // 1. Load order from local store immediately
     const orders = getStoredOrders();
     const found = orders.find((o) => o.orderNumber === orderNumber);
     if (found) {
       setOrder(found);
     }
+
+    // 2. Sync authoritative receipt details from server/Supabase
+    fetch(`/api/orders/${encodeURIComponent(orderNumber)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.order) {
+          setOrder(data.order);
+          const list = getStoredOrders();
+          const exists = list.some(
+            (o) => o.orderNumber.toUpperCase() === data.order.orderNumber.toUpperCase()
+          );
+          const updated = exists
+            ? list.map((o) =>
+                o.orderNumber.toUpperCase() === data.order.orderNumber.toUpperCase()
+                  ? data.order
+                  : o
+              )
+            : [data.order, ...list];
+          saveStoredOrders(updated);
+        }
+      })
+      .catch(() => {});
   }, [orderNumber]);
 
   return (

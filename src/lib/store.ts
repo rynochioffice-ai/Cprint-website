@@ -4,12 +4,38 @@ import { useState, useEffect, useMemo } from 'react';
 import { Product, Category, Order, CartItem, WebsiteSettings, OrderStatus, PaymentStatus } from './types';
 import { PRODUCTS, CATEGORIES, SAMPLE_ORDERS, INITIAL_SETTINGS } from './mockData';
 import { supabase } from './supabase';
+import { computeCartTotals, DEFAULT_PRICING_RULES, normalizeCouponCode, VALID_COUPONS } from './pricing';
 
 const CART_STORAGE_KEY = 'rynochi_cart_items_v1';
+const COUPON_STORAGE_KEY = 'rynochi_coupon_v1';
 const ORDERS_STORAGE_KEY = 'rynochi_orders_v1';
 const PRODUCTS_STORAGE_KEY = 'rynochi_products_v3';
 const CATEGORIES_STORAGE_KEY = 'rynochi_categories_v4';
 const SETTINGS_STORAGE_KEY = 'rynochi_settings_v1';
+
+export function getStoredCoupon(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return normalizeCouponCode(localStorage.getItem(COUPON_STORAGE_KEY) || '');
+  } catch {
+    return '';
+  }
+}
+
+export function saveStoredCoupon(code: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const normalized = normalizeCouponCode(code);
+    if (normalized) {
+      localStorage.setItem(COUPON_STORAGE_KEY, normalized);
+    } else {
+      localStorage.removeItem(COUPON_STORAGE_KEY);
+    }
+    window.dispatchEvent(new Event('rynochi-cart-updated'));
+  } catch (e) {
+    console.error('Failed to save coupon to storage', e);
+  }
+}
 
 export function getStoredCart(): CartItem[] {
   if (typeof window === 'undefined') return [];
@@ -214,19 +240,46 @@ export function saveStoredSettings(settings: WebsiteSettings): void {
 // React Hook for Cart
 export function useCart() {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [couponCode, setCouponCode] = useState<string>('');
+  const [pricingRules, setPricingRules] = useState(DEFAULT_PRICING_RULES);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
     setItems(getStoredCart());
+    setCouponCode(getStoredCoupon());
+    const storedSettings = getStoredSettings();
+    setPricingRules({
+      shippingFee: Number(storedSettings.shippingFee ?? DEFAULT_PRICING_RULES.shippingFee),
+      freeShippingThreshold: Number(
+        storedSettings.freeShippingThreshold ?? DEFAULT_PRICING_RULES.freeShippingThreshold
+      ),
+      taxRatePercent: Number(storedSettings.taxRatePercent ?? DEFAULT_PRICING_RULES.taxRatePercent),
+    });
     setIsLoaded(true);
 
     const handleUpdate = () => {
       setItems(getStoredCart());
+      setCouponCode(getStoredCoupon());
+    };
+
+    const handleSettingsUpdate = () => {
+      const next = getStoredSettings();
+      setPricingRules({
+        shippingFee: Number(next.shippingFee ?? DEFAULT_PRICING_RULES.shippingFee),
+        freeShippingThreshold: Number(
+          next.freeShippingThreshold ?? DEFAULT_PRICING_RULES.freeShippingThreshold
+        ),
+        taxRatePercent: Number(next.taxRatePercent ?? DEFAULT_PRICING_RULES.taxRatePercent),
+      });
     };
 
     window.addEventListener('rynochi-cart-updated', handleUpdate);
-    return () => window.removeEventListener('rynochi-cart-updated', handleUpdate);
+    window.addEventListener('rynochi-settings-updated', handleSettingsUpdate);
+    return () => {
+      window.removeEventListener('rynochi-cart-updated', handleUpdate);
+      window.removeEventListener('rynochi-settings-updated', handleSettingsUpdate);
+    };
   }, []);
 
   const addItem = (item: CartItem) => {
@@ -285,22 +338,36 @@ export function useCart() {
 
   const clearCart = () => {
     saveStoredCart([]);
+    saveStoredCoupon('');
     setItems([]);
+    setCouponCode('');
   };
 
-  const subtotal = (items || []).reduce(
-    (sum, item) => sum + (Number(item?.unitPrice) || 0) * (Number(item?.quantity) || 1),
-    0
-  );
-  const customizationTotal = (items || []).reduce(
-    (sum, item) => sum + (Number(item?.customizationCharges) || 0) * (Number(item?.quantity) || 1),
-    0
-  );
-  const totalItemCount = (items || []).reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
+  const applyCoupon = (rawCode: string): { valid: boolean; error?: string } => {
+    const normalized = normalizeCouponCode(rawCode);
+    if (!normalized || !VALID_COUPONS[normalized]) {
+      return { valid: false, error: 'Invalid coupon code. Try "RYNOCHI10"' };
+    }
+    saveStoredCoupon(normalized);
+    setCouponCode(normalized);
+    return { valid: true };
+  };
 
-  const shippingFee = subtotal >= 999 || items.length === 0 ? 0 : 99;
-  const taxAmount = Math.round((subtotal + customizationTotal) * 0.18);
-  const finalTotal = subtotal + customizationTotal + shippingFee;
+  const removeCoupon = () => {
+    saveStoredCoupon('');
+    setCouponCode('');
+  };
+
+  const totalItemCount = (items || []).reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
+  const {
+    subtotal,
+    customizationTotal,
+    discountAmount,
+    appliedCoupon,
+    shippingFee,
+    taxAmount,
+    finalTotal,
+  } = computeCartTotals(items || [], couponCode, pricingRules);
 
   return {
     items,
@@ -311,9 +378,14 @@ export function useCart() {
     updateQuantity,
     removeItem,
     clearCart,
+    couponCode: appliedCoupon || '',
+    applyCoupon,
+    removeCoupon,
+    discountAmount,
     subtotal,
     customizationTotal,
     shippingFee,
+    freeShippingThreshold: pricingRules.freeShippingThreshold,
     taxAmount,
     finalTotal,
     totalItemCount,

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 import { PRODUCTS } from '@/lib/mockData';
 import { Product, CustomizationField } from '@/lib/types';
+import { isAdminAuthenticated } from '@/lib/serverAuth';
 
 function safeParseArray(val: any): string[] {
   if (Array.isArray(val)) {
@@ -120,6 +121,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  if (!isAdminAuthenticated()) {
+    return NextResponse.json({ error: 'Unauthorized: Admin authentication required' }, { status: 401 });
+  }
   const { id } = params;
   try {
     const body = await request.json();
@@ -178,6 +182,9 @@ export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  if (!isAdminAuthenticated()) {
+    return NextResponse.json({ error: 'Unauthorized: Admin authentication required' }, { status: 401 });
+  }
   const { id } = params;
   try {
     if (isSupabaseConfigured) {

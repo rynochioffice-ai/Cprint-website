@@ -16,13 +16,13 @@ export const CartDrawer: React.FC = () => {
     removeItem,
     subtotal,
     shippingFee,
+    freeShippingThreshold,
     finalTotal,
     totalItemCount,
   } = useCart();
 
   if (!isOpen) return null;
 
-  const freeShippingThreshold = 999;
   const progressToFreeShipping = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
   const amountNeeded = Math.max(0, freeShippingThreshold - subtotal);
 

@@ -488,16 +488,23 @@ export default function AdminOrdersPage() {
                             <span className="text-emerald-400 truncate">
                               File: {firstItem.customization.artworkFileName}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                alert(`Downloading artwork file: ${firstItem.customization?.artworkFileName}`)
-                              }
-                              className="text-[#D4AF37] hover:underline flex items-center gap-1 font-semibold ml-1 flex-shrink-0"
-                            >
-                              <Download className="w-3 h-3" />
-                              <span>Download</span>
-                            </button>
+                            {firstItem.customization.artworkUrl &&
+                            !firstItem.customization.artworkUrl.startsWith('blob:') ? (
+                              <a
+                                href={firstItem.customization.artworkUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                download={firstItem.customization.artworkFileName}
+                                className="text-[#D4AF37] hover:underline flex items-center gap-1 font-semibold ml-1 flex-shrink-0"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Download</span>
+                              </a>
+                            ) : (
+                              <span className="text-gray-500 text-[10px] ml-1 flex-shrink-0">
+                                Local preview
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>

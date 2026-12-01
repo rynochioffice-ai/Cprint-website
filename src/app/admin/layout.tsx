@@ -21,8 +21,6 @@ import {
 import Logo from '@/components/brand/Logo';
 
 const ADMIN_STORAGE_KEY = 'rynochi_admin_authenticated_v2';
-const MASTER_EMAILS = ['rynochioffice@gmail.com', 'admin@rynochi.com'];
-const MASTER_PASS = 'Admin@Rynochi2026!';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -34,35 +32,62 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   useEffect(() => {
-    // Check session storage for existing auth
-    if (typeof window !== 'undefined') {
-      const auth = sessionStorage.getItem(ADMIN_STORAGE_KEY);
-      setIsAuthenticated(auth === 'true');
-    }
+    // Verify server-side HttpOnly JWT session cookie
+    fetch('/api/admin/auth')
+      .then((res) => res.json())
+      .then((data) => {
+        const authed = Boolean(data?.authenticated);
+        if (typeof window !== 'undefined') {
+          if (authed) {
+            sessionStorage.setItem(ADMIN_STORAGE_KEY, 'true');
+          } else {
+            sessionStorage.removeItem(ADMIN_STORAGE_KEY);
+          }
+        }
+        setIsAuthenticated(authed);
+      })
+      .catch(() => {
+        setIsAuthenticated(false);
+      });
   }, []);
 
-  const handleAdminLogin = (e: React.FormEvent) => {
+  const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
     setIsVerifying(true);
 
-    setTimeout(() => {
-      if (
-        MASTER_EMAILS.includes(loginEmail.trim().toLowerCase()) &&
-        loginPassword.trim() === MASTER_PASS
-      ) {
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: loginEmail.trim(),
+          password: loginPassword.trim(),
+        }),
+      });
+      const data = await res.json();
+
+      if (res.ok && data?.authenticated) {
         sessionStorage.setItem(ADMIN_STORAGE_KEY, 'true');
         setIsAuthenticated(true);
         setLoginEmail('');
         setLoginPassword('');
       } else {
-        setLoginError('Access Denied: Invalid Master Credentials. Unauthorized entry is logged.');
+        setLoginError(
+          data?.error || 'Access Denied: Invalid Master Credentials. Unauthorized entry is logged.'
+        );
       }
+    } catch {
+      setLoginError('Authentication service unreachable. Please try again.');
+    } finally {
       setIsVerifying(false);
-    }, 400);
+    }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/admin/auth', { method: 'DELETE' });
+    } catch {}
     sessionStorage.removeItem(ADMIN_STORAGE_KEY);
     setIsAuthenticated(false);
   };

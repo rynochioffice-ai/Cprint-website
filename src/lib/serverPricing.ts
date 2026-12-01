@@ -239,8 +239,8 @@ export async function decrementProductStock(items: OrderItem[]) {
         .eq('id', item.productId)
         .maybeSingle();
 
-      if (data && typeof data.stock === 'number') {
-        const nextStock = Math.max(0, data.stock - (Number(item.quantity) || 1));
+      if (data && data.stock !== null && data.stock !== undefined && !Number.isNaN(Number(data.stock))) {
+        const nextStock = Math.max(0, Number(data.stock) - (Number(item.quantity) || 1));
         await supabaseAdmin
           .from('products')
           .update({ stock: nextStock, updated_at: new Date().toISOString() })

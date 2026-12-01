@@ -13,8 +13,12 @@ export default function MyOrdersPage() {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    setOrders(getStoredOrders());
-    fetch('/api/orders')
+    const localOrders = getStoredOrders();
+    setOrders(localOrders);
+    const localNumbers = localOrders.map((o) => o.orderNumber).filter(Boolean);
+    if (localNumbers.length === 0) return;
+
+    fetch(`/api/orders?orderNumbers=${encodeURIComponent(localNumbers.join(','))}`)
       .then((res) => res.json())
       .then((data) => {
         if (data.orders && data.orders.length > 0) {

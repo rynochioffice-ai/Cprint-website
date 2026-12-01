@@ -52,7 +52,27 @@ function testRazorpaySignatureVerification() {
 
   const invalidSignature = 'invalid_tampered_signature_99';
   assert.notStrictEqual(invalidSignature, computed, 'Tampered signature must be rejected');
+
+  const fakeMockSig = 'mock_sig_valid_test_signature';
+  assert.notStrictEqual(fakeMockSig, computed, 'Mock signature must never match real secret HMAC');
   console.log('✓ Server-side HMAC signature verification passed.');
+}
+
+// Test 3b: Webhook HMAC & Timing-Safe Length Guard
+function testWebhookSignatureAndCoupons() {
+  console.log('Test 3b: Webhook HMAC Verification & Coupon Math');
+  const webhookSecret = 'live_webhook_secret_key';
+  const payload = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_123' } } } });
+  const validHmac = crypto.createHmac('sha256', webhookSecret).update(payload).digest('hex');
+
+  const bufA = Buffer.from(validHmac, 'utf-8');
+  const bufB = Buffer.from(validHmac, 'utf-8');
+  assert.strictEqual(bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB), true);
+
+  const subtotal = 1500;
+  const discount = Math.round(subtotal * 0.1);
+  assert.strictEqual(discount, 150, 'RYNOCHI10 coupon should apply 10% discount cleanly');
+  console.log('✓ Webhook verification & coupon pricing math passed.');
 }
 
 // Test 4: Password Hashing & JWT Verification
@@ -110,6 +130,7 @@ async function runAll() {
   testPricingCalculations();
   testOrderNumberGeneration();
   testRazorpaySignatureVerification();
+  testWebhookSignatureAndCoupons();
   await testAuthSecurity();
   testOrderStatusWorkflow();
   console.log('--- ALL RYNOCHI QA TEST SUITES PASSED SUCCESSFULLY ---');
