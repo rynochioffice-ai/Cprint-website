@@ -1,38 +1,8 @@
 import { NextResponse } from 'next/server';
 import { SAMPLE_ORDERS } from '@/lib/mockData';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
-import { Order } from '@/lib/types';
-
-function mapDbOrderToModel(row: any): Order {
-  return {
-    id: row.id,
-    orderNumber: row.order_number,
-    customerName: row.customer_name,
-    customerEmail: row.customer_email,
-    customerPhone: row.customer_phone,
-    shippingAddress: typeof row.shipping_address === 'string' ? JSON.parse(row.shipping_address) : row.shipping_address,
-    items: typeof row.items === 'string' ? JSON.parse(row.items) : row.items,
-    subtotal: Number(row.subtotal),
-    customizationTotal: Number(row.customization_total || 0),
-    shippingFee: Number(row.shipping_fee || 0),
-    discountAmount: Number(row.discount_amount || 0),
-    taxAmount: Number(row.tax_amount || 0),
-    totalAmount: Number(row.total_amount),
-    currency: row.currency || 'INR',
-    status: row.status,
-    paymentStatus: row.payment_status,
-    paymentMethod: row.payment_method,
-    razorpayOrderId: row.razorpay_order_id,
-    razorpayPaymentId: row.razorpay_payment_id,
-    trackingNumber: row.tracking_number,
-    deliveryPartner: row.delivery_partner,
-    trackingUrl: row.tracking_url,
-    notes: row.notes,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    statusHistory: [],
-  };
-}
+import { mapDbOrderToModel } from '@/lib/orderMapper';
+import { isAdminAuthenticated } from '@/lib/serverAuth';
 
 export async function GET(
   request: Request,
@@ -43,7 +13,7 @@ export async function GET(
   if (isSupabaseConfigured) {
     try {
       let query = supabaseAdmin.from('orders').select('*');
-      if (orderNumber.startsWith('ord-')) {
+      if (orderNumber.startsWith('ord_') || orderNumber.startsWith('ord-')) {
         query = query.eq('id', orderNumber);
       } else {
         query = query.ilike('order_number', orderNumber);
@@ -74,6 +44,13 @@ export async function PATCH(
   request: Request,
   { params }: { params: { orderNumber: string } }
 ) {
+  if (!isAdminAuthenticated()) {
+    return NextResponse.json(
+      { error: 'Unauthorized: Admin authentication required' },
+      { status: 401 }
+    );
+  }
+
   const { orderNumber } = params;
   try {
     const body = await request.json();
@@ -92,7 +69,7 @@ export async function PATCH(
     if (isSupabaseConfigured) {
       try {
         let query = supabaseAdmin.from('orders').update(updates);
-        if (orderNumber.startsWith('ord-')) {
+        if (orderNumber.startsWith('ord_') || orderNumber.startsWith('ord-')) {
           query = query.eq('id', orderNumber);
         } else {
           query = query.ilike('order_number', orderNumber);

@@ -1,55 +1,54 @@
 import { NextResponse } from 'next/server';
 import { generateOrderNumber } from '@/lib/utils';
-import { Order, OrderStatus, PaymentStatus } from '@/lib/types';
+import { Order, OrderStatus } from '@/lib/types';
 import { SAMPLE_ORDERS } from '@/lib/mockData';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
+import { mapDbOrderToModel, buildDbOrderRow } from '@/lib/orderMapper';
+import { calculateAuthoritativeOrder, decrementProductStock } from '@/lib/serverPricing';
+import { verifyRazorpaySignature } from '@/lib/razorpay';
+import { isAdminAuthenticated } from '@/lib/serverAuth';
 
-// In-memory orders cache as immediate fallback
-let globalOrders: Order[] = [...SAMPLE_ORDERS];
-
-function mapDbOrderToModel(row: any): Order {
-  return {
-    id: row.id,
-    orderNumber: row.order_number,
-    customerName: row.customer_name,
-    customerEmail: row.customer_email,
-    customerPhone: row.customer_phone,
-    shippingAddress: typeof row.shipping_address === 'string' ? JSON.parse(row.shipping_address) : row.shipping_address,
-    items: typeof row.items === 'string' ? JSON.parse(row.items) : row.items,
-    subtotal: Number(row.subtotal),
-    customizationTotal: Number(row.customization_total || 0),
-    shippingFee: Number(row.shipping_fee || 0),
-    discountAmount: Number(row.discount_amount || 0),
-    taxAmount: Number(row.tax_amount || 0),
-    totalAmount: Number(row.total_amount),
-    currency: row.currency || 'INR',
-    status: row.status,
-    paymentStatus: row.payment_status,
-    paymentMethod: row.payment_method,
-    razorpayOrderId: row.razorpay_order_id,
-    razorpayPaymentId: row.razorpay_payment_id,
-    trackingNumber: row.tracking_number,
-    deliveryPartner: row.delivery_partner,
-    trackingUrl: row.tracking_url,
-    notes: row.notes,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    statusHistory: [],
-  };
-}
+// In-memory orders cache as immediate fallback when Supabase is not reachable
+const globalOrders: Order[] = [...SAMPLE_ORDERS];
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const userEmail = searchParams.get('email');
+  const userEmail = searchParams.get('email')?.trim() || '';
+  const orderNumbersParam = searchParams.get('orderNumbers')?.trim() || '';
+  const isAdmin = isAdminAuthenticated();
+
+  // Protect customer PII: unfiltered order listing requires admin authentication
+  if (!isAdmin && !userEmail && !orderNumbersParam) {
+    return NextResponse.json(
+      { error: 'Unauthorized: email, orderNumbers, or admin session required' },
+      { status: 401 }
+    );
+  }
+
+  const orderNumbers = orderNumbersParam
+    ? orderNumbersParam
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
 
   if (isSupabaseConfigured) {
     try {
-      let query = supabaseAdmin.from('orders').select('*').order('created_at', { ascending: false });
-      if (userEmail) {
-        query = query.ilike('customer_email', userEmail);
+      let query = supabaseAdmin
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!isAdmin) {
+        if (userEmail) {
+          query = query.ilike('customer_email', userEmail);
+        } else if (orderNumbers.length > 0) {
+          query = query.in('order_number', orderNumbers);
+        }
       }
+
       const { data, error } = await query;
-      if (!error && data && data.length > 0) {
+      if (!error && Array.isArray(data)) {
         const orders = data.map(mapDbOrderToModel);
         return NextResponse.json({ orders });
       }
@@ -59,11 +58,19 @@ export async function GET(request: Request) {
   }
 
   // Fallback to cache / sample data
-  if (userEmail) {
-    const userOrders = globalOrders.filter(
-      (o) => o.customerEmail.toLowerCase() === userEmail.toLowerCase()
-    );
-    return NextResponse.json({ orders: userOrders });
+  if (!isAdmin) {
+    if (userEmail) {
+      const userOrders = globalOrders.filter(
+        (o) => o.customerEmail.toLowerCase() === userEmail.toLowerCase()
+      );
+      return NextResponse.json({ orders: userOrders });
+    }
+    if (orderNumbers.length > 0) {
+      const set = new Set(orderNumbers.map((n) => n.toUpperCase()));
+      return NextResponse.json({
+        orders: globalOrders.filter((o) => set.has(o.orderNumber.toUpperCase())),
+      });
+    }
   }
 
   return NextResponse.json({ orders: globalOrders });
@@ -78,83 +85,100 @@ export async function POST(request: Request) {
       customerPhone,
       shippingAddress,
       items,
+      couponCode,
       paymentMethod,
       customerNotes,
       razorpayOrderId,
       razorpayPaymentId,
+      razorpaySignature,
     } = body;
 
-    if (!customerName || !customerEmail || !customerPhone || !shippingAddress || !items?.length) {
+    if (
+      !customerName?.trim() ||
+      !customerEmail?.trim() ||
+      !customerPhone?.trim() ||
+      !shippingAddress?.addressLine1?.trim() ||
+      !shippingAddress?.city?.trim() ||
+      !shippingAddress?.state?.trim() ||
+      !shippingAddress?.postalCode?.trim() ||
+      !Array.isArray(items) ||
+      items.length === 0
+    ) {
       return NextResponse.json(
-        { error: 'Missing required order fields' },
+        { error: 'Missing required order, contact, or shipping fields' },
         { status: 400 }
       );
     }
 
-    // Server-side calculation of pricing (never trust client amounts)
-    let subtotal = 0;
-    let customizationTotal = 0;
+    // 1. Authoritative server-side pricing & stock verification (never trust client amounts)
+    const calc = await calculateAuthoritativeOrder(items, couponCode);
 
-    const validatedItems = items.map((item: any) => {
-      const unitPrice = Number(item.unitPrice) || 0;
-      const customCharge = Number(item.customizationCharges) || 0;
-      const qty = Math.max(1, Number(item.quantity) || 1);
-      const lineTotal = (unitPrice + customCharge) * qty;
+    const isCod = paymentMethod === 'CASH_ON_DELIVERY';
 
-      subtotal += unitPrice * qty;
-      customizationTotal += customCharge * qty;
+    if (isCod && !calc.settings.codEnabled) {
+      return NextResponse.json(
+        { error: 'Cash on Delivery is currently disabled in store settings.' },
+        { status: 403 }
+      );
+    }
 
-      return {
-        id: item.id || `item_${Date.now()}_${Math.random()}`,
-        productId: item.productId,
-        productName: item.product?.name || item.productName,
-        productSku: item.product?.sku || item.productSku || 'RYN-PROD',
-        productImageUrl: item.product?.images?.[0] || item.productImageUrl,
-        unitPrice,
-        customizationCharge: customCharge,
-        quantity: qty,
-        totalPrice: lineTotal,
-        customization: item.customization,
-      };
-    });
+    // 2. For online payments, strictly require verified Razorpay signature
+    if (!isCod) {
+      if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+        return NextResponse.json(
+          { error: 'Payment verification parameters are required for online orders.' },
+          { status: 400 }
+        );
+      }
 
-    const shippingFee = subtotal >= 999 ? 0 : 99;
-    const taxAmount = Math.round((subtotal + customizationTotal) * 0.18);
-    const totalAmount = subtotal + customizationTotal + shippingFee;
+      const isValidSig = verifyRazorpaySignature(
+        razorpayOrderId,
+        razorpayPaymentId,
+        razorpaySignature
+      );
+
+      if (!isValidSig) {
+        return NextResponse.json(
+          { error: 'Invalid payment signature. Order cannot be confirmed.' },
+          { status: 400 }
+        );
+      }
+    }
 
     const orderNumber = generateOrderNumber();
     const now = new Date().toISOString();
-
-    const isPaid = paymentMethod !== 'CASH_ON_DELIVERY';
+    const isPaid = !isCod;
 
     const newOrder: Order = {
       id: `ord_${Date.now()}`,
       orderNumber,
-      customerName,
-      customerEmail,
-      customerPhone,
+      customerName: customerName.trim(),
+      customerEmail: customerEmail.trim(),
+      customerPhone: customerPhone.trim(),
       shippingAddress,
-      items: validatedItems,
-      subtotal,
-      customizationTotal,
-      shippingFee,
-      discountAmount: 0,
-      taxAmount,
-      totalAmount,
+      items: calc.validatedItems,
+      subtotal: calc.subtotal,
+      customizationTotal: calc.customizationTotal,
+      shippingFee: calc.shippingFee,
+      discountAmount: calc.discountAmount,
+      taxAmount: calc.taxAmount,
+      totalAmount: calc.finalTotal,
       currency: 'INR',
       status: isPaid ? 'PAYMENT_CONFIRMED' : 'ORDER_PLACED',
       paymentStatus: isPaid ? 'PAID' : 'PENDING',
-      paymentMethod,
+      paymentMethod: isCod ? 'CASH_ON_DELIVERY' : 'RAZORPAY',
       razorpayOrderId,
       razorpayPaymentId,
-      customerNotes,
+      customerNotes: customerNotes?.trim() || undefined,
       createdAt: now,
       updatedAt: now,
       statusHistory: [
         {
           id: `hist_${Date.now()}_1`,
           status: 'ORDER_PLACED',
-          notes: 'Order placed online.',
+          notes: isCod
+            ? 'Order registered via Cash on Delivery.'
+            : 'Order placed online.',
           changedBy: 'SYSTEM',
           createdAt: now,
         },
@@ -163,7 +187,7 @@ export async function POST(request: Request) {
               {
                 id: `hist_${Date.now()}_2`,
                 status: 'PAYMENT_CONFIRMED' as OrderStatus,
-                notes: `Online payment confirmed via ${paymentMethod}.`,
+                notes: `Online payment confirmed via Razorpay (${razorpayPaymentId}).`,
                 changedBy: 'SYSTEM',
                 createdAt: now,
               },
@@ -172,46 +196,24 @@ export async function POST(request: Request) {
       ],
     };
 
-    // 1. Insert into Supabase if configured
+    // 3. Insert into Supabase if configured
     if (isSupabaseConfigured) {
       try {
-        const { error: dbError } = await supabaseAdmin.from('orders').insert({
-          id: newOrder.id,
-          order_number: newOrder.orderNumber,
-          customer_name: newOrder.customerName,
-          customer_email: newOrder.customerEmail,
-          customer_phone: newOrder.customerPhone,
-          shipping_address: newOrder.shippingAddress,
-          items: newOrder.items,
-          subtotal: newOrder.subtotal,
-          customization_total: newOrder.customizationTotal,
-          shipping_fee: newOrder.shippingFee,
-          discount_amount: newOrder.discountAmount,
-          tax_amount: newOrder.taxAmount,
-          total_amount: newOrder.totalAmount,
-          currency: newOrder.currency,
-          status: newOrder.status,
-          payment_status: newOrder.paymentStatus,
-          payment_method: newOrder.paymentMethod,
-          razorpay_order_id: newOrder.razorpayOrderId || null,
-          razorpay_payment_id: newOrder.razorpayPaymentId || null,
-          tracking_number: newOrder.trackingNumber || null,
-          delivery_partner: newOrder.deliveryPartner || null,
-          tracking_url: newOrder.trackingUrl || null,
-          notes: newOrder.customerNotes || null,
-          created_at: newOrder.createdAt,
-          updated_at: newOrder.updatedAt,
-        });
+        const { error: dbError } = await supabaseAdmin
+          .from('orders')
+          .insert(buildDbOrderRow(newOrder));
 
         if (dbError) {
           console.warn('Supabase order insert warning:', dbError.message);
+        } else {
+          await decrementProductStock(newOrder.items);
         }
       } catch (err) {
         console.warn('Supabase insert failed, order saved in runtime cache:', err);
       }
     }
 
-    // 2. Keep in local cache
+    // 4. Keep in local runtime cache
     globalOrders.unshift(newOrder);
 
     return NextResponse.json({
@@ -222,7 +224,7 @@ export async function POST(request: Request) {
     console.error('Error creating order:', error);
     return NextResponse.json(
       { error: error?.message || 'Failed to create order' },
-      { status: 500 }
+      { status: 400 }
     );
   }
 }
