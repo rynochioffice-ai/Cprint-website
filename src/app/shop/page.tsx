@@ -108,7 +108,7 @@ function ShopContent() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="mb-10 text-center sm:text-left space-y-2 border-b border-[#EBDDB4] pb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#111C3A] border border-[#D4AF37]/30 text-xs font-semibold uppercase tracking-widest text-[#7A5C16]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#111C3A] border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-widest text-[#F3E5AB]">
             <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
             Complete Collection
           </div>

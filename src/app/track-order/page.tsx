@@ -102,7 +102,7 @@ function TrackOrderContent() {
           <div className="flex justify-center">
             <Logo size="md" variant="gold" showTagline={false} />
           </div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#111C3A] border border-[#D4AF37]/30 text-xs font-semibold uppercase tracking-widest text-[#7A5C16]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#111C3A] border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-widest text-[#F3E5AB]">
             <Truck className="w-3.5 h-3.5 text-[#D4AF37]" />
             Live Dispatch Tracking
           </div>

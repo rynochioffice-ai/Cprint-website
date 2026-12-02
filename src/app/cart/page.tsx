@@ -194,7 +194,7 @@ export default function CartPage() {
                 >
                   Clear Bag
                 </button>
-                <span className="text-xs text-emerald-400 flex items-center gap-1">
+                <span className="text-xs text-emerald-700 font-medium flex items-center gap-1">
                   <ShieldCheck className="w-4 h-4" /> Personalized design backup saved
                 </span>
               </div>
@@ -215,7 +215,7 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between">
                     <span>Personalized Engraving:</span>
-                    <span className="text-emerald-400 font-medium">COMPLIMENTARY</span>
+                    <span className="text-emerald-700 font-semibold">COMPLIMENTARY</span>
                   </div>
                   {customizationTotal > 0 && (
                     <div className="flex justify-between">
@@ -231,7 +231,7 @@ export default function CartPage() {
                     <span>Shipping Charges:</span>
                     <span>
                       {shippingFee === 0 ? (
-                        <span className="text-emerald-400 font-semibold">FREE</span>
+                        <span className="text-emerald-700 font-semibold">FREE</span>
                       ) : (
                         formatCurrency(shippingFee)
                       )}
@@ -239,7 +239,7 @@ export default function CartPage() {
                   </div>
 
                   {couponApplied && (
-                    <div className="flex justify-between text-emerald-400 font-semibold pt-1 border-t border-[#EBDDB4]">
+                    <div className="flex justify-between text-emerald-700 font-semibold pt-1 border-t border-[#EBDDB4]">
                       <span>Discount ({appliedCouponCode}):</span>
                       <div className="flex items-center gap-2">
                         <span>-{formatCurrency(discountAmount)}</span>

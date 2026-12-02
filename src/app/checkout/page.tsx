@@ -359,7 +359,7 @@ export default function CheckoutPage() {
                     placeholder="e.g. Aarav Sharma"
                     value={formData.fullName}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
 
@@ -374,7 +374,7 @@ export default function CheckoutPage() {
                     placeholder="you@example.com"
                     value={formData.email}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
 
@@ -390,7 +390,7 @@ export default function CheckoutPage() {
                     placeholder="+91 98XXXXXXXX"
                     value={formData.phone}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
               </div>
@@ -415,7 +415,7 @@ export default function CheckoutPage() {
                     placeholder="House / Flat No., Building & Street"
                     value={formData.addressLine1}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
 
@@ -429,7 +429,7 @@ export default function CheckoutPage() {
                     placeholder="Sector, Colony, or Nearby Landmark"
                     value={formData.addressLine2}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
 
@@ -444,7 +444,7 @@ export default function CheckoutPage() {
                     placeholder="e.g. Mumbai / Delhi"
                     value={formData.city}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
 
@@ -459,7 +459,7 @@ export default function CheckoutPage() {
                     placeholder="e.g. Maharashtra"
                     value={formData.state}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
 
@@ -475,7 +475,7 @@ export default function CheckoutPage() {
                     placeholder="6-digit PIN"
                     value={formData.postalCode}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
 
@@ -499,7 +499,7 @@ export default function CheckoutPage() {
                     placeholder="Gift wrap requests or delivery timing preferences..."
                     value={formData.orderNotes}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
               </div>
@@ -618,7 +618,7 @@ export default function CheckoutPage() {
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value)}
                       placeholder="Promo code (e.g. RYNOCHI10)"
-                      className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[#2A2620] text-xs uppercase placeholder-gray-400 focus:outline-none focus:border-[#D4AF37]"
+                      className="flex-1 px-3 py-2 rounded-xl !bg-white border border-[#D9C48C] !text-[#1F1B16] font-medium text-xs uppercase placeholder-gray-500 focus:outline-none focus:border-[#D4AF37]"
                     />
                     <button
                       type="button"

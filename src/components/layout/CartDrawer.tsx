@@ -62,7 +62,7 @@ export const CartDrawer: React.FC = () => {
                     Add <strong className="text-[#D4AF37]">{formatCurrency(amountNeeded)}</strong> for Free Express Shipping
                   </>
                 ) : (
-                  <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5" /> Congratulations! You unlocked Free Shipping!
                   </span>
                 )}

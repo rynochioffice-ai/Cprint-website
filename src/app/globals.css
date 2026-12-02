@@ -560,6 +560,17 @@ img {
   box-shadow: 0 0 0 4px rgba(201,162,75,.22);
 }
 
+/* Ensure crisp dark text inside light form inputs even with browser autofill */
+input.bg-white,
+input.\!bg-white,
+input[class*="bg-[#FFFDF8]"],
+textarea.bg-white,
+textarea.\!bg-white,
+textarea[class*="bg-[#FFFDF8]"] {
+  color: #1F1B16 !important;
+  -webkit-text-fill-color: #1F1B16;
+}
+
 .sweepline {
   position: absolute;
   left: 0;
