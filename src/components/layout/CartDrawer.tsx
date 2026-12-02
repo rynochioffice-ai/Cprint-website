@@ -134,19 +134,19 @@ export const CartDrawer: React.FC = () => {
 
                       {/* Customization Details Pill */}
                       {item.customization?.customText && (
-                        <div className="mt-1 px-2 py-1 rounded bg-[#0A1128] border border-[#D4AF37]/30 text-[10px] space-y-0.5">
-                          <div className="text-[#5B5444] flex items-center justify-between">
+                        <div className="mt-1 px-2.5 py-1.5 rounded bg-[#0A1128] border border-[#D4AF37]/40 text-[10px] space-y-0.5">
+                          <div className="text-[#E5C76B] flex items-center justify-between gap-2">
                             <span>Engraving:</span>
                             <span className="font-semibold text-[#F3E5AB]">
                               &quot;{item.customization.customText}&quot;
                             </span>
                           </div>
-                          <div className="text-[#6E675A] flex items-center justify-between">
+                          <div className="text-[#E5C76B] flex items-center justify-between gap-2">
                             <span>Font:</span>
-                            <span className="italic">{item.customization.fontName}</span>
+                            <span className="italic text-[#F3E5AB]">{item.customization.fontName}</span>
                           </div>
                           {item.customization.artworkFileName && (
-                            <div className="text-emerald-400 flex items-center justify-between">
+                            <div className="text-emerald-300 flex items-center justify-between gap-2">
                               <span>Artwork:</span>
                               <span className="truncate max-w-[120px]">
                                 {item.customization.artworkFileName}
@@ -202,27 +202,27 @@ export const CartDrawer: React.FC = () => {
 
           {/* Footer Checkout Summary */}
           {items.length > 0 && (
-            <div className="p-5 bg-[#0A1128] border-t border-[#EBDDB4] space-y-3">
+            <div className="p-5 bg-[#0A1128] border-t border-[#D4AF37]/30 space-y-3">
               <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between text-[#6E675A]">
+                <div className="flex justify-between text-[#E5C76B]">
                   <span>Subtotal:</span>
-                  <span className="text-[#2A2620] font-medium">{formatCurrency(subtotal)}</span>
+                  <span className="text-[#F3E5AB] font-semibold">{formatCurrency(subtotal)}</span>
                 </div>
-                <div className="flex justify-between text-[#6E675A]">
+                <div className="flex justify-between text-[#E5C76B]">
                   <span>Laser Personalization:</span>
-                  <span className="text-emerald-400 font-medium">Included / Free</span>
+                  <span className="text-emerald-400 font-semibold">Included / Free</span>
                 </div>
-                <div className="flex justify-between text-[#6E675A]">
+                <div className="flex justify-between text-[#E5C76B]">
                   <span>Shipping:</span>
-                  <span>
+                  <span className="text-[#F3E5AB] font-semibold">
                     {shippingFee === 0 ? (
-                      <span className="text-emerald-400 font-medium">FREE</span>
+                      <span className="text-emerald-400 font-semibold">FREE</span>
                     ) : (
                       formatCurrency(shippingFee)
                     )}
                   </span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-[#2A2620] pt-2 border-t border-[#EBDDB4]">
+                <div className="flex justify-between text-sm font-bold text-[#F3E5AB] pt-2 border-t border-[#D4AF37]/30">
                   <span>Estimated Total:</span>
                   <span className="text-base text-[#D4AF37] font-serif">
                     {formatCurrency(finalTotal)}
@@ -239,7 +239,7 @@ export const CartDrawer: React.FC = () => {
                 <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform duration-300" />
               </Link>
 
-              <div className="flex items-center justify-center gap-2 text-[11px] text-[#6E675A] pt-1">
+              <div className="flex items-center justify-center gap-2 text-[11px] text-[#E5C76B] pt-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
                 <span>256-bit Secure Cashfree Checkout</span>
               </div>

@@ -62,18 +62,18 @@ export const CategoryDetailLive: React.FC<CategoryDetailLiveProps> = ({
       </nav>
 
       {/* Category Header Banner */}
-      <div className="p-8 sm:p-12 rounded-3xl bg-gradient-to-r from-[#0B132B] via-[#101B3B] to-[#070D1F] border border-[#D4AF37]/30 shadow-2xl mb-12 space-y-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/60 border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-widest text-[#7A5C16]">
+      <div className="p-8 sm:p-12 rounded-3xl bg-gradient-to-r from-[#0B132B] via-[#101B3B] to-[#070D1F] border border-[#D4AF37]/40 shadow-2xl mb-12 space-y-3">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#111C3A] border border-[#D4AF37]/50 text-xs font-semibold uppercase tracking-widest text-[#E5C158]">
           <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
           Official Collection
         </div>
-        <h1 className="text-3xl sm:text-5xl font-serif font-extrabold text-[#2A2620] tracking-tight">
+        <h1 className="text-3xl sm:text-5xl font-serif font-extrabold text-[#D4AF37] tracking-tight">
           {currentCategory.name}
         </h1>
-        <p className="text-sm text-[#5B5444] max-w-2xl leading-relaxed font-sans">
+        <p className="text-sm text-[#F3E5AB] max-w-2xl leading-relaxed font-sans">
           {currentCategory.description}
         </p>
-        <div className="pt-2 text-xs text-[#C5A059] font-medium">
+        <div className="pt-2 text-xs text-[#E5C158] font-semibold">
           {displayProducts.length} Heirloom pieces available for custom personalization
         </div>
       </div>

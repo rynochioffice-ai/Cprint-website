@@ -186,7 +186,7 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
               <span className="text-lg text-gray-500 line-through">
                 {formatCurrency(product.basePrice + variantPriceAdjustment)}
               </span>
-              <span className="px-2 py-0.5 text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 rounded">
+              <span className="px-2 py-0.5 text-xs font-bold text-emerald-800 bg-emerald-100 border border-emerald-500/40 rounded">
                 Save {discountPercent}%
               </span>
             </>
@@ -221,10 +221,10 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
                 key={v.id}
                 type="button"
                 onClick={() => setSelectedVariant(v)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium border transition-all ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all ${
                   selectedVariant?.id === v.id
-                    ? 'border-[#D4AF37] bg-[#D4AF37]/10 text-white ring-1 ring-[#D4AF37]'
-                    : 'border-[#EBDDB4] bg-white text-[#6E675A] hover:border-gray-600'
+                    ? 'border-[#8F6A17] bg-[#FBF3DC] text-[#7A5C16] ring-1 ring-[#D4AF37]'
+                    : 'border-[#EBDDB4] bg-white text-[#2A2620] hover:border-[#C9A24B]'
                 }`}
               >
                 <span

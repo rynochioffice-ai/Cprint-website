@@ -208,8 +208,8 @@ export const ProductDetailLive: React.FC<ProductDetailLiveProps> = ({
               Client Testimonials & Unboxing Impressions
             </h3>
           </div>
-          <span className="text-xs text-emerald-400 bg-emerald-950/50 border border-emerald-500/30 px-3 py-1.5 rounded-full flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5" /> 100% Verified Gifting Patrons
+          <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-500/40 px-3 py-1.5 rounded-full flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> 100% Verified Gifting Patrons
           </span>
         </div>
 
