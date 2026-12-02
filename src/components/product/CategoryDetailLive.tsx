@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Sparkles } from 'lucide-react';
 import ProductCard from '@/components/product/ProductCard';
@@ -44,7 +44,16 @@ export const CategoryDetailLive: React.FC<CategoryDetailLiveProps> = ({
     return false;
   });
 
-  const displayProducts = (categoryProducts.length > 0 ? categoryProducts : initialProducts || []).filter(Boolean);
+  const displayProducts = useMemo(() => {
+    const map = new Map<string, Product>();
+    for (const p of initialProducts || []) {
+      if (p) map.set(p.id, p);
+    }
+    for (const p of categoryProducts || []) {
+      if (p) map.set(p.id, p);
+    }
+    return Array.from(map.values());
+  }, [initialProducts, categoryProducts]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

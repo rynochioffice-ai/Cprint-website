@@ -18,9 +18,9 @@ const FINISHES: FinishOption[] = [
 ];
 
 const FONTS = [
-  { label: 'Classic', fam: "'Cinzel', serif", k: 1.35 },
-  { label: 'Script', fam: "'Great Vibes', cursive", k: 1.9 },
-  { label: 'Modern', fam: "'Manrope', sans-serif", k: 1.45 },
+  { label: 'Classic', fam: "var(--font-cinzel), 'Cinzel', serif", k: 1.35 },
+  { label: 'Script', fam: "var(--font-great-vibes), 'Great Vibes', cursive", k: 1.9 },
+  { label: 'Modern', fam: "var(--font-manrope), 'Manrope', sans-serif", k: 1.45 },
 ];
 
 export const LiveCustomizerSection: React.FC = () => {

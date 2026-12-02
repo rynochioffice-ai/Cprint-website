@@ -169,8 +169,9 @@ export default function ProductAutoSlider({
     >
       {/* Horizontal Sliding Image Reel */}
       {safeImages.map((src, idx) => {
-        // Render active and adjacent images for performance
-        const shouldRender = idx === currentIndex || idx === nextIndex || idx === prevIndex;
+        // Render only active frame until card enters viewport; reduces initial DOM images by ~66%
+        const shouldRender =
+          idx === currentIndex || (isVisible && (idx === nextIndex || idx === prevIndex));
         if (!shouldRender) return null;
 
         const offsetPercent = (idx - currentIndex) * 100;

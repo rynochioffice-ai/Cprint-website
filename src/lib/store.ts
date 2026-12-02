@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Product, Category, Order, CartItem, WebsiteSettings, OrderStatus, PaymentStatus } from './types';
+import { Product, Category, Order, CartItem, WebsiteSettings } from './types';
 import { PRODUCTS, CATEGORIES, SAMPLE_ORDERS, INITIAL_SETTINGS } from './mockData';
 import { supabase } from './supabase';
 import { computeCartTotals, DEFAULT_PRICING_RULES, normalizeCouponCode, VALID_COUPONS } from './pricing';
@@ -12,6 +12,24 @@ const ORDERS_STORAGE_KEY = 'rynochi_orders_v1';
 const PRODUCTS_STORAGE_KEY = 'rynochi_products_v3';
 const CATEGORIES_STORAGE_KEY = 'rynochi_categories_v4';
 const SETTINGS_STORAGE_KEY = 'rynochi_settings_v1';
+
+// Module-level shared memory cache + in-flight request deduplication
+// Eliminates redundant /api/products & WebSocket storms across Navbar, Footer, Category & Product cards
+const CACHE_TTL_MS = 30_000;
+let memoryProducts: Product[] | null = null;
+let memoryProductsAt = 0;
+let inFlightProductsPromise: Promise<Product[] | null> | null = null;
+let productsRealtimeBound = false;
+
+let memoryCategories: Category[] | null = null;
+let memoryCategoriesAt = 0;
+let inFlightCategoriesPromise: Promise<Category[] | null> | null = null;
+let categoriesRealtimeBound = false;
+
+let memorySettings: WebsiteSettings | null = null;
+let memorySettingsAt = 0;
+let inFlightSettingsPromise: Promise<WebsiteSettings | null> | null = null;
+let settingsRealtimeBound = false;
 
 export function getStoredCoupon(): string {
   if (typeof window === 'undefined') return '';
@@ -141,22 +159,28 @@ function sanitizeProduct(p: any): Product {
 }
 
 export function getStoredProducts(): Product[] {
+  if (memoryProducts && memoryProducts.length > 0) return memoryProducts;
   if (typeof window === 'undefined') return PRODUCTS;
   try {
     const raw = localStorage.getItem(PRODUCTS_STORAGE_KEY);
     if (!raw) {
       localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(PRODUCTS));
+      memoryProducts = PRODUCTS;
       return PRODUCTS;
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return PRODUCTS;
-    return parsed.map(sanitizeProduct);
+    const sanitized = parsed.map(sanitizeProduct);
+    memoryProducts = sanitized;
+    return sanitized;
   } catch (e) {
     return PRODUCTS;
   }
 }
 
 export function saveStoredProducts(products: Product[]): void {
+  memoryProducts = products;
+  memoryProductsAt = Date.now();
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(products));
@@ -167,19 +191,22 @@ export function saveStoredProducts(products: Product[]): void {
 }
 
 export function getStoredCategories(): Category[] {
+  if (memoryCategories && memoryCategories.length > 0) return memoryCategories;
   if (typeof window === 'undefined') return CATEGORIES;
   try {
     const raw = localStorage.getItem(CATEGORIES_STORAGE_KEY);
     if (!raw) {
       localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(CATEGORIES));
+      memoryCategories = CATEGORIES;
       return CATEGORIES;
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0 || !parsed.some((c: any) => c?.id === 'cat-keychain' || c?.slug === 'keychain')) {
       localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(CATEGORIES));
+      memoryCategories = CATEGORIES;
       return CATEGORIES;
     }
-    return parsed.map((c: any) => ({
+    const mapped = parsed.map((c: any) => ({
       id: c?.id || `cat-${Date.now()}`,
       name: c?.name || 'Collection',
       slug: c?.slug || 'collection',
@@ -189,12 +216,16 @@ export function getStoredCategories(): Category[] {
       displayOrder: Number(c?.displayOrder || 0),
       isActive: Boolean(c?.isActive !== false),
     }));
+    memoryCategories = mapped;
+    return mapped;
   } catch (e) {
     return CATEGORIES;
   }
 }
 
 export function saveStoredCategories(categories: Category[]): void {
+  memoryCategories = categories;
+  memoryCategoriesAt = Date.now();
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(categories));
@@ -205,16 +236,18 @@ export function saveStoredCategories(categories: Category[]): void {
 }
 
 export function getStoredSettings(): WebsiteSettings {
+  if (memorySettings) return memorySettings;
   if (typeof window === 'undefined') return INITIAL_SETTINGS;
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(INITIAL_SETTINGS));
+      memorySettings = INITIAL_SETTINGS;
       return INITIAL_SETTINGS;
     }
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return INITIAL_SETTINGS;
-    return {
+    const merged: WebsiteSettings = {
       ...INITIAL_SETTINGS,
       ...parsed,
       socialLinks: {
@@ -222,18 +255,197 @@ export function getStoredSettings(): WebsiteSettings {
         ...((parsed && parsed.socialLinks) || {}),
       },
     };
+    memorySettings = merged;
+    return merged;
   } catch (e) {
     return INITIAL_SETTINGS;
   }
 }
 
 export function saveStoredSettings(settings: WebsiteSettings): void {
+  memorySettings = settings;
+  memorySettingsAt = Date.now();
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     window.dispatchEvent(new Event('rynochi-settings-updated'));
   } catch (e) {
     console.error('Failed to save settings to storage', e);
+  }
+}
+
+async function fetchSharedProducts(force = false): Promise<Product[] | null> {
+  const now = Date.now();
+  if (!force && memoryProducts && now - memoryProductsAt < CACHE_TTL_MS) {
+    return memoryProducts;
+  }
+  if (!force && inFlightProductsPromise) {
+    return inFlightProductsPromise;
+  }
+
+  inFlightProductsPromise = fetch('/api/products')
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (data?.products && Array.isArray(data.products) && data.products.length > 0) {
+        const sanitized = data.products.map(sanitizeProduct);
+        saveStoredProducts(sanitized);
+        return sanitized;
+      }
+      return null;
+    })
+    .catch((err) => {
+      console.warn('Live products fetch error:', err);
+      return null;
+    })
+    .finally(() => {
+      inFlightProductsPromise = null;
+    });
+
+  return inFlightProductsPromise;
+}
+
+function ensureProductsRealtime() {
+  if (productsRealtimeBound || typeof window === 'undefined') return;
+  productsRealtimeBound = true;
+  try {
+    supabase
+      .channel('shared-storefront-products')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'products' },
+        () => {
+          fetchSharedProducts(true);
+        }
+      )
+      .subscribe();
+  } catch {
+    productsRealtimeBound = false;
+  }
+}
+
+async function fetchSharedCategories(force = false): Promise<Category[] | null> {
+  const now = Date.now();
+  if (!force && memoryCategories && now - memoryCategoriesAt < CACHE_TTL_MS) {
+    return memoryCategories;
+  }
+  if (!force && inFlightCategoriesPromise) {
+    return inFlightCategoriesPromise;
+  }
+
+  inFlightCategoriesPromise = Promise.resolve(
+    supabase
+      .from('categories')
+      .select('*')
+      .eq('is_active', true)
+      .order('display_order')
+  )
+    .then(({ data, error }) => {
+      if (!error && data && data.length > 0) {
+        const mapped: Category[] = data.map((c: any) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          description: c.description || '',
+          imageUrl: c.image_url || '/images/products-optimized/1.png',
+          productCount: c.product_count || 0,
+          displayOrder: Number(c.display_order || 0),
+          isActive: Boolean(c.is_active !== false),
+        }));
+        saveStoredCategories(mapped);
+        return mapped;
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inFlightCategoriesPromise = null;
+    });
+
+  return inFlightCategoriesPromise;
+}
+
+function ensureCategoriesRealtime() {
+  if (categoriesRealtimeBound || typeof window === 'undefined') return;
+  categoriesRealtimeBound = true;
+  try {
+    supabase
+      .channel('shared-storefront-categories')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'categories' },
+        () => {
+          fetchSharedCategories(true);
+        }
+      )
+      .subscribe();
+  } catch {
+    categoriesRealtimeBound = false;
+  }
+}
+
+async function fetchSharedSettings(force = false): Promise<WebsiteSettings | null> {
+  const now = Date.now();
+  if (!force && memorySettings && now - memorySettingsAt < CACHE_TTL_MS) {
+    return memorySettings;
+  }
+  if (!force && inFlightSettingsPromise) {
+    return inFlightSettingsPromise;
+  }
+
+  inFlightSettingsPromise = Promise.resolve(
+    supabase
+      .from('store_settings')
+      .select('*')
+      .eq('id', 'default')
+      .maybeSingle()
+  )
+    .then(({ data, error }) => {
+      if (!error && data) {
+        const mapped: WebsiteSettings = {
+          businessName: data.business_name || 'RYNOCHI',
+          logoUrl: data.logo_url || '/images/brand/rynochi-gold-logo.png',
+          announcementText: data.announcement_text || '',
+          announcementActive: data.announcement_active !== false,
+          whatsappNumber: data.whatsapp_number || '917277338436',
+          supportEmail: data.support_email || 'rynochioffice@gmail.com',
+          supportPhone: data.support_phone || '+91 72773 38436',
+          officeAddress: data.office_address || '',
+          shippingFee: Number(data.shipping_fee || 99),
+          freeShippingThreshold: Number(data.free_shipping_threshold || 999),
+          taxRatePercent: Number(data.tax_rate_percent || 18),
+          razorpayEnabled: data.razorpay_enabled !== false,
+          codEnabled: data.cod_enabled !== false,
+          socialLinks: data.social_links || INITIAL_SETTINGS.socialLinks,
+        };
+        saveStoredSettings(mapped);
+        return mapped;
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inFlightSettingsPromise = null;
+    });
+
+  return inFlightSettingsPromise;
+}
+
+function ensureSettingsRealtime() {
+  if (settingsRealtimeBound || typeof window === 'undefined') return;
+  settingsRealtimeBound = true;
+  try {
+    supabase
+      .channel('shared-storefront-settings')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'store_settings' },
+        () => {
+          fetchSharedSettings(true);
+        }
+      )
+      .subscribe();
+  } catch {
+    settingsRealtimeBound = false;
   }
 }
 
@@ -284,7 +496,6 @@ export function useCart() {
 
   const addItem = (item: CartItem) => {
     const current = getStoredCart();
-    // Check if exact item with same customization already exists
     const existingIndex = current.findIndex(
       (i) =>
         i.productId === item.productId &&
@@ -393,66 +604,34 @@ export function useCart() {
 }
 
 // -------------------------------------------------------------
-// Realtime Storefront Hooks Powered by Supabase & Local Store
+// Deduplicated Realtime Storefront Hooks
 // -------------------------------------------------------------
 
-export function useLiveProducts(filterCategory?: string) {
-  const [products, setProducts] = useState<Product[]>(PRODUCTS);
-  const [isLoading, setIsLoading] = useState(false);
+export function useLiveProducts(filterCategory?: string, initialData?: Product[]) {
+  const [products, setProducts] = useState<Product[]>(
+    initialData && initialData.length > 0 ? initialData : memoryProducts || PRODUCTS
+  );
 
   useEffect(() => {
-    // 1. Initial local store load
-    setProducts(getStoredProducts());
+    const localList = getStoredProducts();
+    if (localList && localList.length > 0) {
+      setProducts(localList);
+    }
 
-    // 2. Refresh from Supabase API (always bypass browser cache for live inventory)
-    const fetchLatest = () => {
-      fetch('/api/products', { cache: 'no-store' })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.products && Array.isArray(data.products) && data.products.length > 0) {
-            const sanitized = data.products.map(sanitizeProduct);
-            setProducts(sanitized);
-            saveStoredProducts(sanitized);
-          }
-        })
-        .catch((err) => console.warn('Live products fetch error:', err));
-    };
+    fetchSharedProducts(false).then((fresh) => {
+      if (fresh && fresh.length > 0) {
+        setProducts(fresh);
+      }
+    });
 
-    fetchLatest();
+    ensureProductsRealtime();
 
-    // 3. Local tab sync
     const handleUpdate = () => {
       setProducts(getStoredProducts());
     };
     window.addEventListener('rynochi-products-updated', handleUpdate);
-
-    // 4. Supabase Realtime WebSocket subscription for live multi-device updates
-    let channel: any = null;
-    try {
-      const channelId = `storefront-products-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-      channel = supabase
-        .channel(channelId)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'products' },
-          () => {
-            fetchLatest();
-          }
-        )
-        .subscribe();
-    } catch (e) {
-      console.warn('Realtime products subscription skipped:', e);
-    }
-
     return () => {
       window.removeEventListener('rynochi-products-updated', handleUpdate);
-      if (channel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch (e) {
-          console.warn('Realtime channel cleanup skipped:', e);
-        }
-      }
     };
   }, []);
 
@@ -464,80 +643,61 @@ export function useLiveProducts(filterCategory?: string) {
   return {
     products: filtered,
     allProducts: products,
-    isLoading,
+    isLoading: false,
   };
 }
 
 export function useLiveProduct(slugOrId: string, initialProduct?: Product) {
   const [product, setProduct] = useState<Product | null>(
-    initialProduct || PRODUCTS.find((p) => p.slug === slugOrId || p.id === slugOrId) || null
+    initialProduct ||
+      (memoryProducts || PRODUCTS).find((p) => p.slug === slugOrId || p.id === slugOrId) ||
+      null
   );
 
   useEffect(() => {
     if (!slugOrId) return;
 
-    const findAndSet = () => {
+    const syncFromStore = () => {
       const list = getStoredProducts();
       const match = list.find((p) => p.slug === slugOrId || p.id === slugOrId);
       if (match) setProduct(match);
     };
 
-    findAndSet();
+    // Immediate in-memory match (0ms)
+    syncFromStore();
 
-    // Fetch live from API
-    fetch(`/api/products/${encodeURIComponent(slugOrId)}`, { cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.product) {
-          const sanitized = sanitizeProduct(data.product);
-          setProduct(sanitized);
-          const list = getStoredProducts();
-          const updated = list.map((p) =>
-            p.id === sanitized.id || p.slug === sanitized.slug ? sanitized : p
-          );
-          if (!updated.some((p) => p.id === sanitized.id)) {
-            updated.push(sanitized);
+    // Reuse shared catalog fetch if stale (>30s), avoiding duplicate per-product requests unless missing
+    const existingList = getStoredProducts();
+    const hasMatch = existingList.some((p) => p.slug === slugOrId || p.id === slugOrId);
+
+    if (!hasMatch) {
+      fetch(`/api/products/${encodeURIComponent(slugOrId)}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.product) {
+            const sanitized = sanitizeProduct(data.product);
+            setProduct(sanitized);
+            const list = getStoredProducts();
+            const updated = [...list.filter((p) => p.id !== sanitized.id), sanitized];
+            saveStoredProducts(updated);
           }
-          saveStoredProducts(updated);
+        })
+        .catch(() => {});
+    } else {
+      fetchSharedProducts(false).then((fresh) => {
+        if (fresh) {
+          const match = fresh.find((p) => p.slug === slugOrId || p.id === slugOrId);
+          if (match) setProduct(match);
         }
-      })
-      .catch((err) => console.warn('Live product detail fetch error:', err));
-
-    const handleUpdate = () => findAndSet();
-    window.addEventListener('rynochi-products-updated', handleUpdate);
-
-    // Supabase Realtime channel
-    let channel: any = null;
-    try {
-      const channelId = `product-${slugOrId}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-      channel = supabase
-        .channel(channelId)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'products' },
-          () => {
-            fetch(`/api/products/${encodeURIComponent(slugOrId)}`)
-              .then((res) => res.json())
-              .then((data) => {
-                if (data.product) setProduct(sanitizeProduct(data.product));
-              })
-              .catch((err) => console.warn('Realtime product update error:', err));
-          }
-        )
-        .subscribe();
-    } catch (e) {
-      console.warn('Realtime product detail subscription skipped:', e);
+      });
     }
 
+    ensureProductsRealtime();
+
+    const handleUpdate = () => syncFromStore();
+    window.addEventListener('rynochi-products-updated', handleUpdate);
     return () => {
       window.removeEventListener('rynochi-products-updated', handleUpdate);
-      if (channel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch (e) {
-          console.warn('Realtime channel cleanup skipped:', e);
-        }
-      }
     };
   }, [slugOrId]);
 
@@ -545,66 +705,23 @@ export function useLiveProduct(slugOrId: string, initialProduct?: Product) {
 }
 
 export function useLiveCategories() {
-  const [categories, setCategories] = useState<Category[]>(CATEGORIES);
+  const [categories, setCategories] = useState<Category[]>(memoryCategories || CATEGORIES);
 
   useEffect(() => {
     setCategories(getStoredCategories());
 
-    const fetchCategories = () => {
-      supabase
-        .from('categories')
-        .select('*')
-        .eq('is_active', true)
-        .order('display_order')
-        .then(({ data, error }) => {
-          if (!error && data && data.length > 0) {
-            const mapped: Category[] = data.map((c) => ({
-              id: c.id,
-              name: c.name,
-              slug: c.slug,
-              description: c.description || '',
-              imageUrl: c.image_url || '/images/products-optimized/1.png',
-              productCount: c.product_count || 0,
-              displayOrder: Number(c.display_order || 0),
-              isActive: Boolean(c.is_active !== false),
-            }));
-            setCategories(mapped);
-            saveStoredCategories(mapped);
-          }
-        });
-    };
+    fetchSharedCategories(false).then((fresh) => {
+      if (fresh && fresh.length > 0) {
+        setCategories(fresh);
+      }
+    });
 
-    fetchCategories();
+    ensureCategoriesRealtime();
 
     const handleUpdate = () => setCategories(getStoredCategories());
     window.addEventListener('rynochi-categories-updated', handleUpdate);
-
-    let channel: any = null;
-    try {
-      const channelId = `categories-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-      channel = supabase
-        .channel(channelId)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'categories' },
-          () => {
-            fetchCategories();
-          }
-        )
-        .subscribe();
-    } catch (e) {
-      console.warn('Realtime categories subscription skipped:', e);
-    }
-
     return () => {
       window.removeEventListener('rynochi-categories-updated', handleUpdate);
-      if (channel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch (e) {
-          console.warn('Realtime channel cleanup skipped:', e);
-        }
-      }
     };
   }, []);
 
@@ -612,75 +729,25 @@ export function useLiveCategories() {
 }
 
 export function useLiveSettings() {
-  const [settings, setSettings] = useState<WebsiteSettings>(INITIAL_SETTINGS);
+  const [settings, setSettings] = useState<WebsiteSettings>(memorySettings || INITIAL_SETTINGS);
 
   useEffect(() => {
     setSettings(getStoredSettings());
 
-    const fetchSettings = () => {
-      supabase
-        .from('store_settings')
-        .select('*')
-        .eq('id', 'default')
-        .maybeSingle()
-        .then(({ data, error }) => {
-          if (!error && data) {
-            const mapped: WebsiteSettings = {
-              businessName: data.business_name || 'RYNOCHI',
-              logoUrl: data.logo_url || '/images/brand/rynochi-gold-logo.png',
-              announcementText: data.announcement_text || '',
-              announcementActive: data.announcement_active !== false,
-              whatsappNumber: data.whatsapp_number || '917277338436',
-              supportEmail: data.support_email || 'rynochioffice@gmail.com',
-              supportPhone: data.support_phone || '+91 72773 38436',
-              officeAddress: data.office_address || '',
-              shippingFee: Number(data.shipping_fee || 99),
-              freeShippingThreshold: Number(data.free_shipping_threshold || 999),
-              taxRatePercent: Number(data.tax_rate_percent || 18),
-              razorpayEnabled: data.razorpay_enabled !== false,
-              codEnabled: data.cod_enabled !== false,
-              socialLinks: data.social_links || INITIAL_SETTINGS.socialLinks,
-            };
-            setSettings(mapped);
-            saveStoredSettings(mapped);
-          }
-        });
-    };
+    fetchSharedSettings(false).then((fresh) => {
+      if (fresh) {
+        setSettings(fresh);
+      }
+    });
 
-    fetchSettings();
+    ensureSettingsRealtime();
 
     const handleUpdate = () => setSettings(getStoredSettings());
     window.addEventListener('rynochi-settings-updated', handleUpdate);
-
-    let channel: any = null;
-    try {
-      const channelId = `settings-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-      channel = supabase
-        .channel(channelId)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'store_settings' },
-          () => {
-            fetchSettings();
-          }
-        )
-        .subscribe();
-    } catch (e) {
-      console.warn('Realtime settings subscription skipped:', e);
-    }
-
     return () => {
       window.removeEventListener('rynochi-settings-updated', handleUpdate);
-      if (channel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch (e) {
-          console.warn('Realtime channel cleanup skipped:', e);
-        }
-      }
     };
   }, []);
 
   return { settings };
 }
-

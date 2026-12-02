@@ -29,18 +29,18 @@ export const EngravingPreviewCanvas: React.FC<EngravingPreviewCanvasProps> = ({
   const [zoomActive, setZoomActive] = useState(false);
   const [isRotating, setIsRotating] = useState(false);
 
-  // Typography font family mapping
+  // Typography font family mapping using preloaded next/font/google CSS variables
   const getFontFamily = (fontName: string) => {
     switch (fontName) {
       case 'Great Vibes':
-        return "'Great Vibes', cursive";
+        return "var(--font-great-vibes), 'Great Vibes', cursive";
       case 'Cinzel':
-        return "'Cinzel', Georgia, serif";
+        return "var(--font-cinzel), 'Cinzel', Georgia, serif";
       case 'Playfair Display':
-        return "'Playfair Display', serif";
+        return "var(--font-cormorant), 'Playfair Display', Georgia, serif";
       case 'Montserrat':
       default:
-        return "'Montserrat', sans-serif";
+        return "var(--font-montserrat), 'Montserrat', sans-serif";
     }
   };
 

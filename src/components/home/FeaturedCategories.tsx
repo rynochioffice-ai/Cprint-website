@@ -19,7 +19,7 @@ export const FeaturedCategories: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-16">
           {Array.isArray(categories) &&
-            categories.filter(Boolean).map((cat) => (
+            categories.filter(Boolean).map((cat, idx) => (
               <Link
                 key={cat.id || cat.slug}
                 href={`/category/${cat.slug}`}
@@ -29,6 +29,8 @@ export const FeaturedCategories: React.FC = () => {
                 <img
                   src={cat.imageUrl}
                   alt={cat.name}
+                  loading={idx < 3 ? 'eager' : 'lazy'}
+                  decoding="async"
                   className="w-full h-full max-w-full max-h-full object-contain mix-blend-multiply transition-transform duration-700 group-hover:scale-105"
                 />
               </div>

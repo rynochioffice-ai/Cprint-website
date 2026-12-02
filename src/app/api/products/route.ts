@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { PRODUCTS, CATEGORIES } from '@/lib/mockData';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
-import { Product, CustomizationField } from '@/lib/types';
+import { mapDbProductToModel } from '@/lib/productMapper';
 import { isAdminAuthenticated } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
@@ -38,92 +39,22 @@ async function ensureCategoryExists(categoryId?: string, categoryName?: string) 
   }
 }
 
-function safeParseArray(val: any): string[] {
-  if (Array.isArray(val)) {
-    return val.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
-  }
-  if (!val) return [];
-  if (typeof val === 'string') {
-    const trimmed = val.trim();
-    if (!trimmed) return [];
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (Array.isArray(parsed)) {
-          return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
-        }
-      } catch {}
-    }
-    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-      return trimmed
-        .slice(1, -1)
-        .split(',')
-        .map((s) => s.trim().replace(/^"|"$/g, ''))
-        .filter((s) => s.length > 0);
-    }
-    return [trimmed];
-  }
-  return [];
-}
-
-function safeParseObjectArray<T = any>(val: any): T[] {
-  if (Array.isArray(val)) return val;
-  if (!val) return [];
-  if (typeof val === 'string') {
-    try {
-      const parsed = JSON.parse(val);
-      if (Array.isArray(parsed)) return parsed;
-    } catch {}
-  }
-  return [];
-}
-
-function safeParseObject(val: any): Record<string, string> {
-  if (val && typeof val === 'object' && !Array.isArray(val)) return val;
-  if (typeof val === 'string') {
-    try {
-      const parsed = JSON.parse(val);
-      if (parsed && typeof parsed === 'object') return parsed;
-    } catch {}
-  }
-  return {};
-}
-
-function mapDbProductToModel(row: any): Product {
-  const parsedImages = safeParseArray(row.images);
-  const images = parsedImages.length > 0 ? parsedImages : ['/images/products-optimized/1.png'];
-
-  return {
-    id: row.id,
-    name: row.name || 'Personalized Gift',
-    slug: row.slug || 'product',
-    sku: row.sku || '',
-    shortDescription: row.short_description || '',
-    description: row.description || '',
-    categoryId: row.category_id || '',
-    categoryName: row.category_name || '',
-    basePrice: Number(row.base_price) || 999,
-    discountPrice: row.discount_price ? Number(row.discount_price) : undefined,
-    stock: Number(row.stock || 0),
-    minOrderQty: Number(row.min_order_qty || 1),
-    isCustomizable: Boolean(row.is_customizable !== false),
-    engravingType: row.engraving_type || '',
-    additionalCustomizationFee: Number(row.additional_customization_fee || 0),
-    isFeatured: Boolean(row.is_featured),
-    isBestseller: Boolean(row.is_bestseller),
-    isNewArrival: Boolean(row.is_new_arrival),
-    isActive: Boolean(row.is_active !== false),
-    images,
-    colors: safeParseArray(row.colors),
-    fonts: safeParseArray(row.fonts),
-    customizationFields: safeParseObjectArray<CustomizationField>(row.customization_fields),
-    specifications: safeParseObject(row.specifications),
-  };
+function revalidateCatalogRoutes(slug?: string) {
+  try {
+    revalidatePath('/');
+    revalidatePath('/shop');
+    revalidatePath('/category/[slug]', 'page');
+    if (slug) revalidatePath(`/product/${slug}`);
+    revalidatePath('/product/[slug]', 'page');
+  } catch {}
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const includeInactive = searchParams.get('all') === 'true' || searchParams.get('admin') === 'true';
+  const cacheHeader = includeInactive
+    ? 'no-store'
+    : 'public, s-maxage=30, stale-while-revalidate=120';
 
   if (isSupabaseConfigured) {
     try {
@@ -136,7 +67,10 @@ export async function GET(request: Request) {
 
       if (!error && data && data.length > 0) {
         const products = data.map(mapDbProductToModel);
-        return NextResponse.json({ products });
+        return NextResponse.json(
+          { products },
+          { headers: { 'Cache-Control': cacheHeader } }
+        );
       }
     } catch (err) {
       console.warn('Supabase products fetch failed, using fallback:', err);
@@ -144,7 +78,10 @@ export async function GET(request: Request) {
   }
 
   const fallback = includeInactive ? PRODUCTS : PRODUCTS.filter((p) => p.isActive);
-  return NextResponse.json({ products: fallback });
+  return NextResponse.json(
+    { products: fallback },
+    { headers: { 'Cache-Control': cacheHeader } }
+  );
 }
 
 export async function POST(request: Request) {
@@ -221,6 +158,7 @@ export async function POST(request: Request) {
       }
 
       if (data) {
+        revalidateCatalogRoutes(finalSlug);
         return NextResponse.json({ success: true, product: mapDbProductToModel(data) });
       }
     }

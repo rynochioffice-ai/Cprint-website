@@ -300,10 +300,10 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
-              { id: 'Great Vibes', name: 'Great Vibes', sample: 'Calligraphy', style: "'Great Vibes', cursive" },
-              { id: 'Cinzel', name: 'Cinzel', sample: 'CLASSIC SERIF', style: "'Cinzel', serif" },
-              { id: 'Playfair Display', name: 'Playfair', sample: 'Editorial', style: "'Playfair Display', serif" },
-              { id: 'Montserrat', name: 'Montserrat', sample: 'MODERN SANS', style: "'Montserrat', sans-serif" },
+              { id: 'Great Vibes', name: 'Great Vibes', sample: 'Calligraphy', style: "var(--font-great-vibes), 'Great Vibes', cursive" },
+              { id: 'Cinzel', name: 'Cinzel', sample: 'CLASSIC SERIF', style: "var(--font-cinzel), 'Cinzel', serif" },
+              { id: 'Playfair Display', name: 'Playfair', sample: 'Editorial', style: "var(--font-cormorant), 'Playfair Display', serif" },
+              { id: 'Montserrat', name: 'Montserrat', sample: 'MODERN SANS', style: "var(--font-montserrat), 'Montserrat', sans-serif" },
             ].map((font) => (
               <button
                 key={font.id}
