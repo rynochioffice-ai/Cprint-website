@@ -21,7 +21,7 @@ import Logo from '@/components/brand/Logo';
 
 declare global {
   interface Window {
-    Razorpay: any;
+    Cashfree: any;
   }
 }
 
@@ -64,21 +64,21 @@ export default function CheckoutPage() {
 
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'CASH_ON_DELIVERY'>('RAZORPAY');
+  const [paymentMethod, setPaymentMethod] = useState<'CASHFREE' | 'CASH_ON_DELIVERY'>('CASHFREE');
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const razorpayEnabled = settings?.razorpayEnabled !== false;
+  const onlineGatewayEnabled = settings?.razorpayEnabled !== false;
   const codEnabled = settings?.codEnabled !== false;
 
   // Keep selected payment method aligned with active store settings
   useEffect(() => {
-    if (!razorpayEnabled && codEnabled && paymentMethod === 'RAZORPAY') {
+    if (!onlineGatewayEnabled && codEnabled && paymentMethod === 'CASHFREE') {
       setPaymentMethod('CASH_ON_DELIVERY');
-    } else if (razorpayEnabled && !codEnabled && paymentMethod === 'CASH_ON_DELIVERY') {
-      setPaymentMethod('RAZORPAY');
+    } else if (onlineGatewayEnabled && !codEnabled && paymentMethod === 'CASH_ON_DELIVERY') {
+      setPaymentMethod('CASHFREE');
     }
-  }, [razorpayEnabled, codEnabled, paymentMethod]);
+  }, [onlineGatewayEnabled, codEnabled, paymentMethod]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({
@@ -97,17 +97,17 @@ export default function CheckoutPage() {
     }
   };
 
-  // Helper to load official Razorpay checkout script
-  const loadRazorpayScript = (): Promise<boolean> => {
+  // Load official Cashfree Web JS SDK v3
+  const loadCashfreeScript = (): Promise<boolean> => {
     return new Promise((resolve) => {
-      if (window.Razorpay) {
+      if (typeof window.Cashfree === 'function') {
         resolve(true);
         return;
       }
       const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
       script.async = true;
-      script.onload = () => resolve(true);
+      script.onload = () => resolve(typeof window.Cashfree === 'function');
       script.onerror = () => resolve(false);
       document.body.appendChild(script);
     });
@@ -136,7 +136,7 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (!razorpayEnabled && !codEnabled) {
+    if (!onlineGatewayEnabled && !codEnabled) {
       setErrorMessage('Checkout is temporarily paused in store settings. Please contact support.');
       return;
     }
@@ -162,9 +162,9 @@ export default function CheckoutPage() {
         country: formData.country,
       };
 
-      // 1. Online Payment via Razorpay
-      if (paymentMethod === 'RAZORPAY') {
-        const res = await fetch('/api/razorpay/create-order', {
+      // 1. Online Payment via Cashfree Payment Gateway
+      if (paymentMethod === 'CASHFREE') {
+        const res = await fetch('/api/cashfree/create-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -179,124 +179,75 @@ export default function CheckoutPage() {
         });
 
         const data = await res.json();
-        if (!res.ok || !data.orderId) {
-          throw new Error(data.error || 'Could not initiate payment order');
+        if (!res.ok || !data.paymentSessionId || !data.orderId) {
+          throw new Error(data.error || 'Could not initiate Cashfree payment session.');
         }
 
-        const scriptLoaded = await loadRazorpayScript();
+        const scriptLoaded = await loadCashfreeScript();
+        if (!scriptLoaded || typeof window.Cashfree !== 'function') {
+          throw new Error(
+            'Could not load Cashfree secure payment window. Please check your internet connection or disable ad-blockers and try again.'
+          );
+        }
 
-        // Only allow simulated sandbox flow in non-production when placeholder keys are in use
-        if ((!scriptLoaded || typeof window.Razorpay === 'undefined') && data.isMockMode) {
-          const mockPaymentId = `pay_mock_${Date.now()}`;
-          const mockSignature = 'mock_sig_valid_test_signature';
+        const cashfree = window.Cashfree({
+          mode: data.mode === 'production' ? 'production' : 'sandbox',
+        });
 
-          const verifyRes = await fetch('/api/razorpay/verify-payment', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              razorpay_order_id: data.orderId,
-              razorpay_payment_id: mockPaymentId,
-              razorpay_signature: mockSignature,
-              orderNumber: data.orderNumber,
-            }),
-          });
+        const result = await cashfree.checkout({
+          paymentSessionId: data.paymentSessionId,
+          redirectTarget: '_modal',
+        });
 
-          const verifyData = await verifyRes.json();
-          if (!verifyRes.ok) {
-            throw new Error(verifyData.error || 'Payment verification failed');
-          }
+        if (result?.error) {
+          setErrorMessage(
+            result.error?.message || 'Payment could not be completed. Please try again.'
+          );
+          setIsProcessing(false);
+          return;
+        }
 
+        if (result?.redirect) {
+          // Bank/UPI redirect flow will return to /payment/cashfree-return?order_id=...
+          return;
+        }
+
+        // Modal resolved (either paymentDetails present or modal closed after payment attempt):
+        // Verify authoritative order status on server
+        const verifyRes = await fetch('/api/cashfree/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: data.orderId }),
+        });
+
+        const verifyData = await verifyRes.json();
+
+        if (verifyRes.ok && verifyData?.paid) {
           const confirmedOrder = verifyData.order || {
             ...data.pendingOrder,
             status: 'PAYMENT_CONFIRMED',
             paymentStatus: 'PAID',
-            razorpayPaymentId: mockPaymentId,
+            razorpayPaymentId: verifyData.cfPaymentId || undefined,
           };
 
           const currentOrders = getStoredOrders();
           saveStoredOrders([confirmedOrder, ...currentOrders]);
           clearCart();
-          router.push(`/payment/success?orderNumber=${data.orderNumber}`);
+          router.push(`/payment/success?orderNumber=${encodeURIComponent(data.orderId)}`);
           return;
         }
 
-        if (!scriptLoaded || typeof window.Razorpay === 'undefined') {
-          throw new Error(
-            'Could not load Razorpay secure payment window. Please check your internet connection or disable ad-blockers and try again.'
-          );
+        if (verifyData?.orderStatus === 'ACTIVE') {
+          setErrorMessage('Payment window closed before completion. You can retry anytime.');
+          setIsProcessing(false);
+          return;
         }
 
-        const options = {
-          key: data.keyId,
-          amount: data.amount,
-          currency: data.currency,
-          name: settings?.businessName || 'RYNOCHI Luxury Gifting',
-          description: `Order ${data.orderNumber}`,
-          order_id: data.orderId,
-          prefill: {
-            name: formData.fullName.trim(),
-            email: formData.email.trim(),
-            contact: formData.phone.trim(),
-          },
-          notes: {
-            orderNumber: data.orderNumber,
-          },
-          theme: {
-            color: '#0B132B',
-          },
-          handler: async function (response: any) {
-            try {
-              const verifyRes = await fetch('/api/razorpay/verify-payment', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  ...response,
-                  orderNumber: data.orderNumber,
-                }),
-              });
-
-              const verifyData = await verifyRes.json();
-              if (!verifyRes.ok) {
-                router.push(
-                  `/payment/failure?reason=${encodeURIComponent(
-                    verifyData.error || 'signature_verification_failed'
-                  )}`
-                );
-                return;
-              }
-
-              const confirmedOrder = verifyData.order || {
-                ...data.pendingOrder,
-                status: 'PAYMENT_CONFIRMED',
-                paymentStatus: 'PAID',
-                razorpayPaymentId: response.razorpay_payment_id,
-              };
-
-              const currentOrders = getStoredOrders();
-              saveStoredOrders([confirmedOrder, ...currentOrders]);
-              clearCart();
-              router.push(`/payment/success?orderNumber=${data.orderNumber}`);
-            } catch {
-              router.push('/payment/failure?reason=post_payment_processing_error');
-            }
-          },
-          modal: {
-            ondismiss: function () {
-              setIsProcessing(false);
-            },
-          },
-        };
-
-        const rzp = new window.Razorpay(options);
-        rzp.on('payment.failed', function (resp: any) {
-          setIsProcessing(false);
-          const reason =
-            resp?.error?.description ||
-            resp?.error?.reason ||
-            'Payment was declined or cancelled by the bank.';
-          setErrorMessage(reason);
-        });
-        rzp.open();
+        router.push(
+          `/payment/failure?reason=${encodeURIComponent(
+            verifyData?.error || 'Payment was declined or expired.'
+          )}`
+        );
       } else {
         // 2. Cash on Delivery — persist authoritatively to Supabase via /api/orders
         const orderRes = await fetch('/api/orders', {
@@ -322,7 +273,7 @@ export default function CheckoutPage() {
         const currentOrders = getStoredOrders();
         saveStoredOrders([orderData.order, ...currentOrders]);
         clearCart();
-        router.push(`/payment/success?orderNumber=${orderData.order.orderNumber}`);
+        router.push(`/payment/success?orderNumber=${encodeURIComponent(orderData.order.orderNumber)}`);
       }
     } catch (err: any) {
       console.error(err);
@@ -561,10 +512,10 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="space-y-3">
-                {razorpayEnabled && (
+                {onlineGatewayEnabled && (
                   <label
                     className={`flex items-center justify-between p-4 rounded-xl border cursor-pointer transition-all ${
-                      paymentMethod === 'RAZORPAY'
+                      paymentMethod === 'CASHFREE'
                         ? 'border-[#D4AF37] bg-[#D4AF37]/10 text-[#2A2620]'
                         : 'border-[#EBDDB4] bg-white text-[#6E675A]'
                     }`}
@@ -573,16 +524,16 @@ export default function CheckoutPage() {
                       <input
                         type="radio"
                         name="paymentMethod"
-                        checked={paymentMethod === 'RAZORPAY'}
-                        onChange={() => setPaymentMethod('RAZORPAY')}
+                        checked={paymentMethod === 'CASHFREE'}
+                        onChange={() => setPaymentMethod('CASHFREE')}
                         className="accent-[#D4AF37]"
                       />
                       <div>
                         <span className="text-xs font-semibold text-[#2A2620] block">
-                          Online Payment (Razorpay)
+                          Online Payment (UPI, Cards & Net Banking)
                         </span>
                         <span className="text-[11px] text-[#6E675A]">
-                          UPI (Google Pay, PhonePe, Paytm), Cards, Wallets & Net Banking
+                          Secured by Cashfree Payments — Google Pay, PhonePe, Paytm, Visa/Mastercard
                         </span>
                       </div>
                     </div>
@@ -732,17 +683,17 @@ export default function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={isProcessing || (!razorpayEnabled && !codEnabled)}
+                disabled={isProcessing || (!onlineGatewayEnabled && !codEnabled)}
                 className="btn-luxury-gold w-full py-4 px-6 rounded-xl font-bold text-sm tracking-wide text-navy-950 shadow-xl shadow-[#D4AF37]/25 flex items-center justify-center gap-2 group/btn disabled:opacity-50"
               >
                 {isProcessing ? (
-                  <span>Processing Secure Order...</span>
+                  <span>Processing Secure Payment...</span>
                 ) : (
                   <>
                     <Lock className="w-4 h-4" />
                     <span>
-                      {paymentMethod === 'RAZORPAY'
-                        ? `Pay ${formatCurrency(finalTotal)} via Razorpay`
+                      {paymentMethod === 'CASHFREE'
+                        ? `Pay ${formatCurrency(finalTotal)} Now`
                         : `Confirm COD Order (${formatCurrency(finalTotal)})`}
                     </span>
                     <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform duration-300" />
@@ -752,7 +703,7 @@ export default function CheckoutPage() {
 
               <div className="flex items-center justify-center gap-2 text-[11px] text-[#6E675A] pt-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
-                <span>Encrypted 256-bit Secure Transaction</span>
+                <span>256-bit SSL Encrypted • Cashfree Verified</span>
               </div>
             </div>
           </div>

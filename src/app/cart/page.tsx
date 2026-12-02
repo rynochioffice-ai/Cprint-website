@@ -300,7 +300,7 @@ export default function CartPage() {
 
                 <div className="flex items-center justify-center gap-2 text-[11px] text-[#6E675A] pt-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
-                  <span>Razorpay Verified Payment Gateway</span>
+                  <span>Cashfree Verified Payment Gateway</span>
                 </div>
               </div>
             </div>
