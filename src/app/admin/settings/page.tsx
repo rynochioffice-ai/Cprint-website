@@ -269,7 +269,7 @@ export default function AdminSettingsPage() {
                 }
                 className="accent-[#D4AF37]"
               />
-              <span>Enable Razorpay Payment Gateway (UPI, Cards, Net Banking)</span>
+              <span>Enable Online Payment Gateway (Cashfree PG: UPI, Cards, Net Banking)</span>
             </label>
 
             <label className="flex items-center gap-2 cursor-pointer text-gray-300">

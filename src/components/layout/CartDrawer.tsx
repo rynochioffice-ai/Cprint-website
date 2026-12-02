@@ -241,7 +241,7 @@ export const CartDrawer: React.FC = () => {
 
               <div className="flex items-center justify-center gap-2 text-[11px] text-[#6E675A] pt-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
-                <span>256-bit Secure Razorpay Checkout</span>
+                <span>256-bit Secure Cashfree Checkout</span>
               </div>
             </div>
           )}

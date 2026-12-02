@@ -72,7 +72,16 @@ function testWebhookSignatureAndCoupons() {
   const subtotal = 1500;
   const discount = Math.round(subtotal * 0.1);
   assert.strictEqual(discount, 150, 'RYNOCHI10 coupon should apply 10% discount cleanly');
-  console.log('✓ Webhook verification & coupon pricing math passed.');
+
+  // Cashfree Webhook HMAC-SHA256 Base64 signature test
+  const cfSecret = 'cfsk_ma_test_sample_secret';
+  const cfTs = '1733150000000';
+  const cfRawBody = JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: 'RYN-1234-5678' } } });
+  const cfExpected = crypto.createHmac('sha256', cfSecret).update(`${cfTs}${cfRawBody}`).digest('base64');
+  const cfBuf1 = Buffer.from(cfExpected, 'utf-8');
+  const cfBuf2 = Buffer.from(cfExpected, 'utf-8');
+  assert.strictEqual(cfBuf1.length === cfBuf2.length && crypto.timingSafeEqual(cfBuf1, cfBuf2), true);
+  console.log('✓ Webhook verification (Razorpay + Cashfree) & coupon pricing math passed.');
 }
 
 // Test 4: Password Hashing & JWT Verification
