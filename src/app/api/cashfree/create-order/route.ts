@@ -89,16 +89,22 @@ export async function POST(request: Request) {
     const orderNumber = receipt || generateOrderNumber();
     const { mode } = getCashfreeConfig();
     const origin = resolveOrigin(request);
+    const appBaseUrl =
+      mode === 'production' && !origin.startsWith('https://')
+        ? (process.env.NEXT_PUBLIC_APP_URL?.startsWith('https://')
+            ? process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '')
+            : 'https://www.rynochi.com')
+        : origin;
 
     // Cashfree customer_id allows alphanumeric, underscore, and hyphen
     const safeCustomerId =
       `cust_${customerEmail.trim().toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 32)}_${cleanPhone.slice(-4)}`;
 
     const orderMeta: Record<string, string> = {
-      return_url: `${origin}/payment/cashfree-return?order_id={order_id}`,
+      return_url: `${appBaseUrl}/payment/cashfree-return?order_id={order_id}`,
     };
-    if (origin.startsWith('https://')) {
-      orderMeta.notify_url = `${origin}/api/cashfree/webhook`;
+    if (appBaseUrl.startsWith('https://')) {
+      orderMeta.notify_url = `${appBaseUrl}/api/cashfree/webhook`;
     }
 
     // 2. Create Cashfree PG Order via REST v2023-08-01
