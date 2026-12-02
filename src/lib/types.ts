@@ -19,6 +19,7 @@ export type OrderStatus =
 export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
 
 export type PaymentMethod =
+  | 'CASHFREE'
   | 'RAZORPAY'
   | 'UPI'
   | 'CREDIT_CARD'
