@@ -1,8 +1,42 @@
 import { NextResponse } from 'next/server';
-import { PRODUCTS } from '@/lib/mockData';
+import { PRODUCTS, CATEGORIES } from '@/lib/mockData';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 import { Product, CustomizationField } from '@/lib/types';
 import { isAdminAuthenticated } from '@/lib/serverAuth';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+async function ensureCategoryExists(categoryId?: string, categoryName?: string) {
+  if (!isSupabaseConfigured || !categoryId) return;
+  try {
+    const matched =
+      CATEGORIES.find((c) => c.id === categoryId) ||
+      CATEGORIES.find((c) => c.name.toLowerCase() === (categoryName || '').toLowerCase());
+
+    await supabaseAdmin.from('categories').upsert(
+      {
+        id: categoryId,
+        name: matched?.name || categoryName || 'Custom Collection',
+        slug:
+          matched?.slug ||
+          (categoryName || categoryId)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)+/g, ''),
+        description: matched?.description || '',
+        image_url: matched?.imageUrl || '/images/products-optimized/1.png',
+        product_count: matched?.productCount || 0,
+        display_order: matched?.displayOrder || 99,
+        is_active: true,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+  } catch (err) {
+    console.warn('Category ensure warning:', err);
+  }
+}
 
 function safeParseArray(val: any): string[] {
   if (Array.isArray(val)) {
@@ -124,41 +158,74 @@ export async function POST(request: Request) {
     }
 
     const id = product.id || `prod_${Date.now()}`;
-    const slug = product.slug || product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    const baseSlug =
+      product.slug ||
+      product.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '') ||
+      `product-${Date.now()}`;
+    const categoryId = product.categoryId || 'cat-keychain';
+    const categoryName = product.categoryName || 'Keychain';
 
     if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabaseAdmin.from('products').insert({
-          id,
-          name: product.name,
-          slug,
-          sku: product.sku || `RYN-${Date.now().toString().slice(-4)}`,
-          short_description: product.shortDescription || '',
-          description: product.description || '',
-          category_id: product.categoryId || 'cat-keychain',
-          category_name: product.categoryName || 'Keychain',
-          base_price: Number(product.basePrice),
-          discount_price: product.discountPrice ? Number(product.discountPrice) : null,
-          stock: Number(product.stock || 100),
-          is_customizable: product.isCustomizable !== false,
-          is_featured: Boolean(product.isFeatured),
-          is_bestseller: Boolean(product.isBestseller),
-          is_new_arrival: Boolean(product.isNewArrival),
-          is_active: product.isActive !== false,
-          images: product.images || [],
-          colors: product.colors || [],
-          fonts: product.fonts || [],
-        }).select().single();
+      await ensureCategoryExists(categoryId, categoryName);
 
-        if (!error && data) {
-          return NextResponse.json({ success: true, product: mapDbProductToModel(data) });
-        }
-      } catch (err) {
-        console.warn('Supabase product insert error:', err);
+      // Avoid slug collision if same product title already exists
+      const { data: slugConflict } = await supabaseAdmin
+        .from('products')
+        .select('id')
+        .eq('slug', baseSlug)
+        .neq('id', id)
+        .maybeSingle();
+
+      const finalSlug = slugConflict ? `${baseSlug}-${id.slice(-4)}` : baseSlug;
+
+      const { data, error } = await supabaseAdmin
+        .from('products')
+        .upsert(
+          {
+            id,
+            name: product.name,
+            slug: finalSlug,
+            sku: product.sku || `RYN-${Date.now().toString().slice(-4)}`,
+            short_description: product.shortDescription || '',
+            description: product.description || '',
+            category_id: categoryId,
+            category_name: categoryName,
+            base_price: Number(product.basePrice),
+            discount_price: product.discountPrice ? Number(product.discountPrice) : null,
+            stock: Number(product.stock ?? 100),
+            is_customizable: product.isCustomizable !== false,
+            is_featured: Boolean(product.isFeatured),
+            is_bestseller: Boolean(product.isBestseller),
+            is_new_arrival: Boolean(product.isNewArrival),
+            is_active: product.isActive !== false,
+            images: product.images || [],
+            colors: product.colors || [],
+            fonts: product.fonts || [],
+            specifications: product.specifications || {},
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        )
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Supabase product upsert error:', error);
+        return NextResponse.json(
+          { error: error.message || 'Database rejected product save' },
+          { status: 500 }
+        );
+      }
+
+      if (data) {
+        return NextResponse.json({ success: true, product: mapDbProductToModel(data) });
       }
     }
 
-    return NextResponse.json({ success: true, product: { ...product, id, slug } });
+    return NextResponse.json({ success: true, product: { ...product, id, slug: baseSlug } });
   } catch (error: any) {
     return NextResponse.json({ error: error?.message || 'Failed to create product' }, { status: 500 });
   }

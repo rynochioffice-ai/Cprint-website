@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
-import { PRODUCTS } from '@/lib/mockData';
+import { PRODUCTS, CATEGORIES } from '@/lib/mockData';
 import { Product, CustomizationField } from '@/lib/types';
 import { isAdminAuthenticated } from '@/lib/serverAuth';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 function safeParseArray(val: any): string[] {
   if (Array.isArray(val)) {
@@ -156,19 +159,45 @@ export async function PATCH(
     if (body.specifications !== undefined) updates.specifications = body.specifications;
 
     if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabaseAdmin
-          .from('products')
-          .update(updates)
-          .or(`id.eq.${id},slug.eq.${id}`)
-          .select()
-          .maybeSingle();
-
-        if (!error && data) {
-          return NextResponse.json({ success: true, product: mapDbProductToModel(data) });
+      if (body.categoryId) {
+        const matchedCat = CATEGORIES.find((c) => c.id === body.categoryId);
+        if (matchedCat) {
+          try {
+            await supabaseAdmin.from('categories').upsert(
+              {
+                id: matchedCat.id,
+                name: matchedCat.name,
+                slug: matchedCat.slug,
+                description: matchedCat.description,
+                image_url: matchedCat.imageUrl,
+                product_count: matchedCat.productCount || 0,
+                display_order: matchedCat.displayOrder,
+                is_active: true,
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'id' }
+            );
+          } catch {}
         }
-      } catch (err) {
-        console.warn('Supabase product update error:', err);
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('products')
+        .update(updates)
+        .or(`id.eq.${id},slug.eq.${id}`)
+        .select()
+        .maybeSingle();
+
+      if (error) {
+        console.error('Supabase product update error:', error);
+        return NextResponse.json(
+          { error: error.message || 'Database rejected product update' },
+          { status: 500 }
+        );
+      }
+
+      if (data) {
+        return NextResponse.json({ success: true, product: mapDbProductToModel(data) });
       }
     }
 

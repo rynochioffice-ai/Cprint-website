@@ -404,9 +404,9 @@ export function useLiveProducts(filterCategory?: string) {
     // 1. Initial local store load
     setProducts(getStoredProducts());
 
-    // 2. Refresh from Supabase API
+    // 2. Refresh from Supabase API (always bypass browser cache for live inventory)
     const fetchLatest = () => {
-      fetch('/api/products')
+      fetch('/api/products', { cache: 'no-store' })
         .then((res) => res.json())
         .then((data) => {
           if (data.products && Array.isArray(data.products) && data.products.length > 0) {
@@ -485,7 +485,7 @@ export function useLiveProduct(slugOrId: string, initialProduct?: Product) {
     findAndSet();
 
     // Fetch live from API
-    fetch(`/api/products/${encodeURIComponent(slugOrId)}`)
+    fetch(`/api/products/${encodeURIComponent(slugOrId)}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.product) {

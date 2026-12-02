@@ -79,7 +79,7 @@ export default function AdminProductsPage() {
     setCategories(getStoredCategories());
 
     const refreshProducts = () => {
-      fetch('/api/products?admin=true')
+      fetch('/api/products?admin=true', { cache: 'no-store' })
         .then((res) => res.json())
         .then((data) => {
           if (data.products && data.products.length > 0) {
@@ -345,46 +345,35 @@ export default function AdminProductsPage() {
     saveStoredProducts(updated);
 
     try {
-      // 1. Direct Supabase update for instant Realtime broadcast across all browsers
-      await supabase
-        .from('products')
-        .update({
-          name: editingProduct.name,
-          slug: editingProduct.slug,
-          sku: editingProduct.sku,
-          short_description: editingProduct.shortDescription,
-          description: editingProduct.description,
-          category_id: editingProduct.categoryId,
-          category_name: editingProduct.categoryName,
-          base_price: Number(editingProduct.basePrice),
-          discount_price: editingProduct.discountPrice ? Number(editingProduct.discountPrice) : null,
-          stock: Number(editingProduct.stock),
-          is_customizable: Boolean(editingProduct.isCustomizable),
-          is_featured: Boolean(editingProduct.isFeatured),
-          is_bestseller: Boolean(editingProduct.isBestseller),
-          is_new_arrival: Boolean(editingProduct.isNewArrival),
-          is_active: Boolean(editingProduct.isActive),
-          images: editingProduct.images,
-          specifications: editingProduct.specifications,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', editingProduct.id);
-
-      // 2. Server API route PATCH (runs with service role key, bypassing RLS)
-      await fetch(`/api/products/${editingProduct.id}`, {
+      const apiRes = await fetch(`/api/products/${editingProduct.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editingProduct),
       });
 
-      // 3. Dispatch local event for instant local tab sync
+      const apiData = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok) {
+        if (apiRes.status === 401) {
+          alert('Admin session expired. Please sign out and log back in to save changes live.');
+          showToast('Session expired — please re-login to Admin Panel.');
+          return;
+        }
+        throw new Error(apiData?.error || `Database save failed (HTTP ${apiRes.status})`);
+      }
+
+      if (apiData?.product) {
+        const syncedList = updated.map((p) => (p.id === apiData.product.id ? apiData.product : p));
+        setProducts(syncedList);
+        saveStoredProducts(syncedList);
+      }
+
       window.dispatchEvent(new Event('rynochi-products-updated'));
       showToast('Product & photos updated and synced live across website!');
       setEditingProduct(null);
     } catch (err: any) {
       console.error('Save product error:', err);
-      showToast('Saved locally.');
-      setEditingProduct(null);
+      alert(`Could not sync to live database: ${err?.message || 'Unknown error'}`);
+      showToast('Database sync failed — saved locally only.');
     } finally {
       setIsSaving(false);
     }
@@ -442,38 +431,29 @@ export default function AdminProductsPage() {
     saveStoredProducts(updated);
 
     try {
-      // 1. Direct Supabase insert
-      await supabase.from('products').insert({
-        id: created.id,
-        name: created.name,
-        slug: created.slug,
-        sku: created.sku,
-        short_description: created.shortDescription,
-        description: created.description,
-        category_id: created.categoryId,
-        category_name: created.categoryName,
-        base_price: created.basePrice,
-        discount_price: created.discountPrice || null,
-        stock: created.stock,
-        is_customizable: created.isCustomizable,
-        is_featured: created.isFeatured,
-        is_bestseller: created.isBestseller,
-        is_new_arrival: created.isNewArrival,
-        is_active: true,
-        images: created.images,
-        specifications: created.specifications,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
-
-      // 2. Server API route POST
-      await fetch('/api/products', {
+      // Authoritative Server API POST (bypasses RLS, ensures category exists, avoids duplicate/silent errors)
+      const apiRes = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(created),
       });
 
-      // 3. Dispatch local event
+      const apiData = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok) {
+        if (apiRes.status === 401) {
+          alert('Admin session expired. Please lock/sign out and log back into Admin Panel so products save to the live database.');
+          showToast('Session expired — please re-login to Admin Panel.');
+          return;
+        }
+        throw new Error(apiData?.error || `Database save failed (HTTP ${apiRes.status})`);
+      }
+
+      if (apiData?.product) {
+        const synced = [apiData.product, ...products];
+        setProducts(synced);
+        saveStoredProducts(synced);
+      }
+
       window.dispatchEvent(new Event('rynochi-products-updated'));
       showToast('New product created & live on website!');
       setIsAddModalOpen(false);
@@ -496,8 +476,8 @@ export default function AdminProductsPage() {
       });
     } catch (err: any) {
       console.error('Create product error:', err);
-      showToast('Product created locally.');
-      setIsAddModalOpen(false);
+      alert(`Live database sync failed: ${err?.message || 'Unknown error'}`);
+      showToast('Saved locally only — live sync failed.');
     } finally {
       setIsSaving(false);
     }
