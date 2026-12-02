@@ -17,8 +17,8 @@ export function mapDbOrderToModel(row: any): Order {
             id: `hist_${row.id}_2`,
             status: 'PAYMENT_CONFIRMED' as const,
             notes: row.razorpay_payment_id
-              ? `Razorpay payment confirmed (${row.razorpay_payment_id}).`
-              : `Online payment confirmed via ${row.payment_method || 'RAZORPAY'}.`,
+              ? `Online payment confirmed (Ref: ${row.razorpay_payment_id}).`
+              : `Online payment confirmed via ${row.payment_method || 'Online Gateway'}.`,
             changedBy: 'SYSTEM',
             createdAt: row.updated_at || createdAt,
           },
