@@ -449,17 +449,28 @@ function ensureSettingsRealtime() {
   }
 }
 
+let globalCartOpen = false;
+
+function setCartDrawerOpen(open: boolean | ((prev: boolean) => boolean)) {
+  const next = typeof open === 'function' ? open(globalCartOpen) : Boolean(open);
+  globalCartOpen = next;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('rynochi-cart-open-changed'));
+  }
+}
+
 // React Hook for Cart
 export function useCart() {
   const [items, setItems] = useState<CartItem[]>([]);
   const [couponCode, setCouponCode] = useState<string>('');
   const [pricingRules, setPricingRules] = useState(DEFAULT_PRICING_RULES);
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpenState] = useState<boolean>(globalCartOpen);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
     setItems(getStoredCart());
     setCouponCode(getStoredCoupon());
+    setIsOpenState(globalCartOpen);
     const storedSettings = getStoredSettings();
     setPricingRules({
       shippingFee: Number(storedSettings.shippingFee ?? DEFAULT_PRICING_RULES.shippingFee),
@@ -475,6 +486,10 @@ export function useCart() {
       setCouponCode(getStoredCoupon());
     };
 
+    const handleOpenChange = () => {
+      setIsOpenState(globalCartOpen);
+    };
+
     const handleSettingsUpdate = () => {
       const next = getStoredSettings();
       setPricingRules({
@@ -487,9 +502,11 @@ export function useCart() {
     };
 
     window.addEventListener('rynochi-cart-updated', handleUpdate);
+    window.addEventListener('rynochi-cart-open-changed', handleOpenChange);
     window.addEventListener('rynochi-settings-updated', handleSettingsUpdate);
     return () => {
       window.removeEventListener('rynochi-cart-updated', handleUpdate);
+      window.removeEventListener('rynochi-cart-open-changed', handleOpenChange);
       window.removeEventListener('rynochi-settings-updated', handleSettingsUpdate);
     };
   }, []);
@@ -516,7 +533,7 @@ export function useCart() {
 
     saveStoredCart(updated);
     setItems(updated);
-    setIsOpen(true);
+    setCartDrawerOpen(true);
   };
 
   const updateQuantity = (id: string, delta: number) => {
@@ -584,7 +601,7 @@ export function useCart() {
     items,
     isLoaded,
     isOpen,
-    setIsOpen,
+    setIsOpen: setCartDrawerOpen,
     addItem,
     updateQuantity,
     removeItem,
