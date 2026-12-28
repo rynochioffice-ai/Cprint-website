@@ -104,6 +104,25 @@ export interface Product {
   metaDescription?: string;
 }
 
+export interface ProductReview {
+  id: string;
+  productId: string;
+  authorName: string;
+  city?: string;
+  rating: number;
+  title?: string;
+  comment: string;
+  isVerifiedPurchase: boolean;
+  createdAt: string;
+}
+
+export interface ProductReviewSummary {
+  productId: string;
+  averageRating: number;
+  totalReviews: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+}
+
 export interface CustomizationDetails {
   customerName?: string;
   customText?: string;

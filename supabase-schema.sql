@@ -44,9 +44,30 @@ CREATE TABLE IF NOT EXISTS public.products (
   fonts JSONB DEFAULT '[]'::jsonb,
   customization_fields JSONB DEFAULT '[]'::jsonb,
   specifications JSONB DEFAULT '{}'::jsonb,
+  rating NUMERIC(3, 2) DEFAULT 0,
+  review_count INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS rating NUMERIC(3, 2) DEFAULT 0;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS review_count INTEGER DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS public.product_reviews (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  author_name TEXT NOT NULL,
+  city TEXT,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  title TEXT,
+  comment TEXT DEFAULT '',
+  is_verified_purchase BOOLEAN DEFAULT FALSE,
+  is_approved BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_reviews_product_id ON public.product_reviews(product_id);
+CREATE INDEX IF NOT EXISTS idx_product_reviews_created_at ON public.product_reviews(created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.orders (
   id TEXT PRIMARY KEY,

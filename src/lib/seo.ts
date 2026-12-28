@@ -64,13 +64,14 @@ export function getProductStructuredData(product: Product) {
         name: 'RYNOCHI',
       },
     },
-    aggregateRating: product.rating
-      ? {
-          '@type': 'AggregateRating',
-          ratingValue: product.rating,
-          reviewCount: product.reviewCount || 12,
-        }
-      : undefined,
+    aggregateRating:
+      product.rating && product.reviewCount && product.reviewCount > 0
+        ? {
+            '@type': 'AggregateRating',
+            ratingValue: product.rating,
+            reviewCount: product.reviewCount,
+          }
+        : undefined,
   };
 }
 

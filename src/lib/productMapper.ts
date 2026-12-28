@@ -80,5 +80,7 @@ export function mapDbProductToModel(row: any): Product {
     fonts: safeParseArray(row.fonts),
     customizationFields: safeParseObjectArray<CustomizationField>(row.customization_fields),
     specifications: safeParseObject(row.specifications),
+    rating: row.rating !== undefined && row.rating !== null && Number(row.rating) > 0 ? Number(row.rating) : undefined,
+    reviewCount: row.review_count !== undefined && row.review_count !== null ? Number(row.review_count) : undefined,
   };
 }
