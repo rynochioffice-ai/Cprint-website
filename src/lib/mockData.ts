@@ -13,7 +13,7 @@ export const INITIAL_SETTINGS: WebsiteSettings = {
   freeShippingThreshold: 999,
   taxRatePercent: 18,
   razorpayEnabled: true,
-  codEnabled: true,
+  codEnabled: false,
   socialLinks: {
     instagram: 'https://www.instagram.com/rynochi__eye_wear?utm_source=qr&srtk=MTB0MDVyMzd5anJsOQ==',
     facebook: 'https://www.facebook.com/share/19ca1jff5P/',

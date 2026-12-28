@@ -4,6 +4,9 @@ import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 import { WebsiteSettings } from '@/lib/types';
 import { isAdminAuthenticated } from '@/lib/serverAuth';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 function mapDbSettingsToModel(row: any): WebsiteSettings {
   return {
     businessName: row.business_name || 'RYNOCHI',
@@ -33,14 +36,20 @@ export async function GET() {
         .maybeSingle();
 
       if (!error && data) {
-        return NextResponse.json({ settings: mapDbSettingsToModel(data) });
+        return NextResponse.json(
+          { settings: mapDbSettingsToModel(data) },
+          { headers: { 'Cache-Control': 'no-store' } }
+        );
       }
     } catch (err) {
       console.warn('Supabase settings fetch error:', err);
     }
   }
 
-  return NextResponse.json({ settings: INITIAL_SETTINGS });
+  return NextResponse.json(
+    { settings: INITIAL_SETTINGS },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
 }
 
 export async function PATCH(request: Request) {

@@ -28,7 +28,7 @@ export async function getAuthoritativeSettings(): Promise<ServerStoreSettings> {
           ),
           taxRatePercent: Number(data.tax_rate_percent ?? DEFAULT_PRICING_RULES.taxRatePercent),
           razorpayEnabled: data.razorpay_enabled !== false,
-          codEnabled: data.cod_enabled !== false,
+          codEnabled: data.cod_enabled === true,
         };
       }
     } catch (err) {

@@ -9,6 +9,8 @@ import { supabase } from '@/lib/supabase';
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<WebsiteSettings | null>(null);
   const [isSaved, setIsSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setSettings(getStoredSettings());
@@ -62,44 +64,45 @@ export default function AdminSettingsPage() {
     };
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!settings) return;
+    setSaveError('');
+    setIsSaved(false);
+    setIsSaving(true);
     saveStoredSettings(settings);
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
 
-    // Direct Supabase update for Realtime broadcast
-    supabase
-      .from('store_settings')
-      .update({
-        business_name: settings.businessName,
-        logo_url: settings.logoUrl,
-        announcement_text: settings.announcementText,
-        announcement_active: settings.announcementActive,
-        whatsapp_number: settings.whatsappNumber,
-        support_email: settings.supportEmail,
-        support_phone: settings.supportPhone,
-        office_address: settings.officeAddress,
-        shipping_fee: settings.shippingFee,
-        free_shipping_threshold: settings.freeShippingThreshold,
-        tax_rate_percent: settings.taxRatePercent,
-        razorpay_enabled: settings.razorpayEnabled,
-        cod_enabled: settings.codEnabled,
-        social_links: settings.socialLinks,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', 'default')
-      .then(({ error }) => {
-        if (error) console.warn('Settings direct supabase update error:', error.message);
+    try {
+      // Server API route PATCH (authoritative DB save via service role)
+      const res = await fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
       });
 
-    // Server API route PATCH
-    fetch('/api/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(settings),
-    }).catch((err) => console.warn('Settings sync error:', err));
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setSaveError(
+          res.status === 401
+            ? 'Admin session expired — please re-login to save store settings.'
+            : errData?.error || 'Could not save store settings to database.'
+        );
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (data?.settings) {
+        setSettings(data.settings);
+        saveStoredSettings(data.settings);
+      }
+
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 3000);
+    } catch {
+      setSaveError('Network error while saving settings.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (!settings) {
@@ -272,27 +275,43 @@ export default function AdminSettingsPage() {
               <span>Enable Online Payment Gateway (Cashfree PG: UPI, Cards, Net Banking)</span>
             </label>
 
-            <label className="flex items-center gap-2 cursor-pointer text-gray-300">
-              <input
-                type="checkbox"
-                checked={settings.codEnabled}
-                onChange={(e) => setSettings({ ...settings, codEnabled: e.target.checked })}
-                className="accent-[#D4AF37]"
-              />
-              <span>Enable Cash on Delivery (COD)</span>
+            <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-navy-900/60 border border-navy-700/70 cursor-pointer text-gray-300">
+              <span className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={settings.codEnabled}
+                  onChange={(e) => setSettings({ ...settings, codEnabled: e.target.checked })}
+                  className="accent-[#D4AF37]"
+                />
+                <span>Enable Cash on Delivery (COD)</span>
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                  settings.codEnabled
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                }`}
+              >
+                {settings.codEnabled ? 'ON (Active on Checkout)' : 'OFF (Hidden on Checkout)'}
+              </span>
             </label>
           </div>
         </div>
 
         {/* Save Button */}
-        <div className="flex items-center justify-between pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <button
             type="submit"
-            className="px-7 py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#DFBA6F] via-[#D4AF37] to-[#AA8417] text-navy-950 hover:brightness-110 shadow-lg shadow-[#D4AF37]/25 flex items-center gap-2"
+            disabled={isSaving}
+            className="px-7 py-3 rounded-xl text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#DFBA6F] via-[#D4AF37] to-[#AA8417] text-navy-950 hover:brightness-110 shadow-lg shadow-[#D4AF37]/25 flex items-center gap-2 disabled:opacity-60 cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            <span>Save Store Settings</span>
+            <span>{isSaving ? 'Saving Settings...' : 'Save Store Settings'}</span>
           </button>
+
+          {saveError && (
+            <span className="text-xs text-rose-400 font-medium">{saveError}</span>
+          )}
 
           {isSaved && (
             <span className="text-xs text-emerald-400 flex items-center gap-1.5 font-medium">

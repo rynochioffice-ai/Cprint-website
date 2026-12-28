@@ -14,7 +14,7 @@ import {
   AlertCircle,
   Tag,
 } from 'lucide-react';
-import { useCart, useLiveSettings, saveStoredOrders, getStoredOrders } from '@/lib/store';
+import { useCart, useLiveSettings, refreshSharedSettings, saveStoredOrders, getStoredOrders } from '@/lib/store';
 import { formatCurrency } from '@/lib/utils';
 import { ShippingAddress } from '@/lib/types';
 import Logo from '@/components/brand/Logo';
@@ -69,7 +69,12 @@ export default function CheckoutPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const onlineGatewayEnabled = settings?.razorpayEnabled !== false;
-  const codEnabled = settings?.codEnabled !== false;
+  const codEnabled = settings?.codEnabled === true;
+
+  // Ensure checkout reads latest store settings (e.g. live COD toggle)
+  useEffect(() => {
+    refreshSharedSettings();
+  }, []);
 
   // Keep selected payment method aligned with active store settings
   useEffect(() => {

@@ -433,7 +433,7 @@ async function fetchSharedSettings(force = false): Promise<WebsiteSettings | nul
           freeShippingThreshold: Number(data.free_shipping_threshold || 999),
           taxRatePercent: Number(data.tax_rate_percent || 18),
           razorpayEnabled: data.razorpay_enabled !== false,
-          codEnabled: data.cod_enabled !== false,
+          codEnabled: data.cod_enabled === true,
           socialLinks: data.social_links || INITIAL_SETTINGS.socialLinks,
         };
         saveStoredSettings(mapped);
@@ -447,6 +447,10 @@ async function fetchSharedSettings(force = false): Promise<WebsiteSettings | nul
     });
 
   return inFlightSettingsPromise;
+}
+
+export function refreshSharedSettings(): Promise<WebsiteSettings | null> {
+  return fetchSharedSettings(true);
 }
 
 function ensureSettingsRealtime() {
