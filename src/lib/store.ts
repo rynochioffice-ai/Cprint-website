@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Product, Category, Order, CartItem, WebsiteSettings } from './types';
 import { PRODUCTS, CATEGORIES, SAMPLE_ORDERS, INITIAL_SETTINGS } from './mockData';
+import { getBaselineRatingStats } from './ratingDefaults';
 import { supabase } from './supabase';
 import { computeCartTotals, DEFAULT_PRICING_RULES, normalizeCouponCode, VALID_COUPONS } from './pricing';
 
@@ -135,9 +136,13 @@ function sanitizeProduct(p: any): Product {
     images = ['/images/products-optimized/1.png'];
   }
 
+  const fallbackId = p?.id || `prod_${Date.now()}`;
+  const hasExplicitStats = Number(p?.reviewCount) > 0 && Number(p?.rating) > 0;
+  const baseline = hasExplicitStats ? null : getBaselineRatingStats(fallbackId);
+
   return {
     ...p,
-    id: p?.id || `prod_${Date.now()}`,
+    id: fallbackId,
     name: p?.name || 'Personalized Luxury Item',
     slug: p?.slug || 'product',
     sku: p?.sku || 'RYN-ITEM',
@@ -154,6 +159,8 @@ function sanitizeProduct(p: any): Product {
     isBestseller: Boolean(p?.isBestseller),
     isNewArrival: Boolean(p?.isNewArrival),
     isActive: Boolean(p?.isActive !== false),
+    rating: hasExplicitStats ? Number(p.rating) : baseline?.baseRating,
+    reviewCount: hasExplicitStats ? Number(p.reviewCount) : baseline?.baseCount,
     images,
   };
 }

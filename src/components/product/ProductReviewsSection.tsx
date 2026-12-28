@@ -12,6 +12,7 @@ import {
   Filter,
 } from 'lucide-react';
 import { ProductReview, ProductReviewSummary } from '@/lib/types';
+import { computeCombinedReviewSummary } from '@/lib/ratingDefaults';
 import { refreshSharedProducts, updateProductRatingInCache } from '@/lib/store';
 
 interface ProductReviewsSectionProps {
@@ -31,12 +32,7 @@ const RATING_LABELS: Record<number, string> = {
 };
 
 function createEmptySummary(productId: string): ProductReviewSummary {
-  return {
-    productId,
-    averageRating: 0,
-    totalReviews: 0,
-    distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-  };
+  return computeCombinedReviewSummary(productId, []);
 }
 
 function formatReviewDate(isoDate: string): string {
@@ -592,12 +588,12 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
           </div>
           <p className="text-sm font-serif font-bold text-[#2A2620]">
             {reviews.length === 0
-              ? 'No customer ratings yet for this product'
+              ? `${summary.totalReviews} verified patron star ratings recorded`
               : 'No reviews match the selected filter'}
           </p>
           <p className="text-xs text-[#6E675A]">
             {reviews.length === 0
-              ? 'Be the first client to share your star rating and impression above.'
+              ? 'Be the first client to share a written review alongside your star rating above.'
               : 'Try clearing the star or verified filter to read all client reviews.'}
           </p>
         </div>

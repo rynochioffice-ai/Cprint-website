@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Star } from 'lucide-react';
 import { Product } from '@/lib/types';
+import { getBaselineRatingStats } from '@/lib/ratingDefaults';
 import { formatCurrency, calculateDiscountPercentage } from '@/lib/utils';
 import ProductAutoSlider from './ProductAutoSlider';
 
@@ -46,6 +47,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   if (safeImages.length === 0) {
     safeImages = ['/images/products-optimized/1.png'];
   }
+
+  const baseline = getBaselineRatingStats(product.id);
+  const displayRating =
+    product.rating && Number(product.rating) > 0
+      ? Number(product.rating)
+      : baseline.baseRating;
+  const displayReviewCount =
+    product.reviewCount && Number(product.reviewCount) > 0
+      ? Number(product.reviewCount)
+      : baseline.baseCount;
 
   return (
     <article className="prod rvs rounded-none border border-[#EBDDB4] bg-white flex flex-col transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_30px_56px_rgba(122,92,22,0.18)] hover:border-[#C9A24B] overflow-hidden group">
@@ -99,22 +110,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
           <Link
             href={`/product/${product.slug}#product-reviews`}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#7A5C16] hover:text-[#5C430D]"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7A5C16] hover:text-[#5C430D]"
           >
-            <Star
-              className={`w-3.5 h-3.5 ${
-                product.reviewCount && product.reviewCount > 0 && product.rating
-                  ? 'fill-[#C9A24B] text-[#C9A24B]'
-                  : 'text-[#C9A24B]'
-              }`}
-            />
-            {product.reviewCount && product.reviewCount > 0 && product.rating ? (
-              <span>
-                {product.rating.toFixed(1)} ({product.reviewCount})
-              </span>
-            ) : (
-              <span>Rate Product</span>
-            )}
+            <span className="flex items-center gap-0.5 text-[#C9A24B]" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Star
+                  key={star}
+                  className={`w-3.5 h-3.5 ${
+                    star <= Math.round(displayRating)
+                      ? 'fill-[#C9A24B] text-[#C9A24B]'
+                      : 'text-[#D9C48C]'
+                  }`}
+                />
+              ))}
+            </span>
+            <span className="font-bold text-[#2A2620]">{displayRating.toFixed(1)}</span>
+            <span className="text-[#6E675A] font-medium">({displayReviewCount})</span>
           </Link>
         </div>
 

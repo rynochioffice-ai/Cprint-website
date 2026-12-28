@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { supabaseAdmin, isSupabaseConfigured } from './supabase';
 import { PRODUCTS } from './mockData';
+import { computeCombinedReviewSummary, getBaselineRatingStats } from './ratingDefaults';
 import { Product, ProductReview, ProductReviewSummary } from './types';
 
 const REVIEWS_KEY_PREFIX = 'reviews:';
@@ -23,36 +24,7 @@ export function computeReviewSummary(
   productId: string,
   reviews: ProductReview[]
 ): ProductReviewSummary {
-  const distribution: Record<1 | 2 | 3 | 4 | 5, number> = {
-    1: 0,
-    2: 0,
-    3: 0,
-    4: 0,
-    5: 0,
-  };
-
-  let sum = 0;
-  for (const r of reviews) {
-    const score = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 0))) as
-      | 1
-      | 2
-      | 3
-      | 4
-      | 5;
-    distribution[score] += 1;
-    sum += score;
-  }
-
-  const totalReviews = reviews.length;
-  const averageRating =
-    totalReviews > 0 ? Math.round((sum / totalReviews) * 10) / 10 : 0;
-
-  return {
-    productId,
-    averageRating,
-    totalReviews,
-    distribution,
-  };
+  return computeCombinedReviewSummary(productId, reviews);
 }
 
 function mapDbReviewRow(row: any): ProductReview {
@@ -404,19 +376,27 @@ export async function getReviewSummariesMap(): Promise<
         .eq('is_approved', true);
 
       if (!error && Array.isArray(data)) {
-        const acc: Record<string, { sum: number; count: number }> = {};
+        const grouped: Record<string, ProductReview[]> = {};
         for (const row of data) {
           const pid = String(row.product_id || '');
           const rating = Number(row.rating);
           if (!pid || !Number.isFinite(rating) || rating < 1 || rating > 5) continue;
-          if (!acc[pid]) acc[pid] = { sum: 0, count: 0 };
-          acc[pid].sum += rating;
-          acc[pid].count += 1;
+          if (!grouped[pid]) grouped[pid] = [];
+          grouped[pid].push({
+            id: pid,
+            productId: pid,
+            authorName: 'Client',
+            rating,
+            comment: '',
+            isVerifiedPurchase: false,
+            createdAt: '',
+          });
         }
-        for (const [pid, stats] of Object.entries(acc)) {
+        for (const [pid, revs] of Object.entries(grouped)) {
+          const combined = computeCombinedReviewSummary(pid, revs);
           map[pid] = {
-            rating: Math.round((stats.sum / stats.count) * 10) / 10,
-            reviewCount: stats.count,
+            rating: combined.averageRating,
+            reviewCount: combined.totalReviews,
           };
         }
         return map;
@@ -477,10 +457,11 @@ export async function attachReviewSummariesToProducts(
         reviewCount: live.reviewCount,
       };
     }
+    const baseline = getBaselineRatingStats(product.id);
     return {
       ...product,
-      rating: undefined,
-      reviewCount: 0,
+      rating: baseline.baseRating,
+      reviewCount: baseline.baseCount,
     };
   });
 }
