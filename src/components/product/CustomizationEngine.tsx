@@ -13,6 +13,7 @@ import {
   AlertCircle,
   ShoppingBag,
   Zap,
+  Star,
 } from 'lucide-react';
 import { Product, ProductVariant, CustomizationDetails } from '@/lib/types';
 import { formatCurrency, calculateDiscountPercentage } from '@/lib/utils';
@@ -176,6 +177,34 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-[#2A2620] tracking-tight leading-snug">
           {product.name}
         </h1>
+
+        <a
+          href="#product-reviews"
+          className="inline-flex items-center gap-2 mt-2 text-xs font-semibold text-[#7A5C16] hover:text-[#5C430D] group/rate"
+        >
+          <span className="flex items-center gap-0.5 text-[#C9A24B]">
+            {[1, 2, 3, 4, 5].map((s) => (
+              <Star
+                key={s}
+                className={`w-3.5 h-3.5 ${
+                  product.reviewCount && product.reviewCount > 0 && s <= Math.round(product.rating || 0)
+                    ? 'fill-[#C9A24B] text-[#C9A24B]'
+                    : 'text-[#D9C48C]'
+                }`}
+              />
+            ))}
+          </span>
+          {product.reviewCount && product.reviewCount > 0 && product.rating ? (
+            <span className="underline decoration-[#D9C48C] underline-offset-4 group-hover/rate:decoration-[#8F6A17]">
+              {product.rating.toFixed(1)} ({product.reviewCount}{' '}
+              {product.reviewCount === 1 ? 'Review' : 'Reviews'}) · Rate Product
+            </span>
+          ) : (
+            <span className="underline decoration-[#D9C48C] underline-offset-4 group-hover/rate:decoration-[#8F6A17]">
+              Rate & Review This Product
+            </span>
+          )}
+        </a>
 
         <div className="flex items-baseline gap-3 mt-3">
           <span className="text-3xl font-bold text-[#D4AF37] font-serif">

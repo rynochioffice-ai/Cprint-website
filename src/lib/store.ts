@@ -304,6 +304,23 @@ async function fetchSharedProducts(force = false): Promise<Product[] | null> {
   return inFlightProductsPromise;
 }
 
+export function refreshSharedProducts(): Promise<Product[] | null> {
+  return fetchSharedProducts(true);
+}
+
+export function updateProductRatingInCache(
+  productId: string,
+  rating: number,
+  reviewCount: number
+): void {
+  const current = getStoredProducts();
+  if (!Array.isArray(current) || current.length === 0) return;
+  const updated = current.map((p) =>
+    p.id === productId ? { ...p, rating, reviewCount } : p
+  );
+  saveStoredProducts(updated);
+}
+
 function ensureProductsRealtime() {
   if (productsRealtimeBound || typeof window === 'undefined') return;
   productsRealtimeBound = true;

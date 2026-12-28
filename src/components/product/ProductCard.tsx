@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { Star } from 'lucide-react';
 import { Product } from '@/lib/types';
 import { formatCurrency, calculateDiscountPercentage } from '@/lib/utils';
 import ProductAutoSlider from './ProductAutoSlider';
@@ -95,6 +96,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           <p className="text-[13px] text-[#5B5444] line-clamp-2 leading-relaxed">
             {product.shortDescription}
           </p>
+
+          <Link
+            href={`/product/${product.slug}#product-reviews`}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#7A5C16] hover:text-[#5C430D]"
+          >
+            <Star
+              className={`w-3.5 h-3.5 ${
+                product.reviewCount && product.reviewCount > 0 && product.rating
+                  ? 'fill-[#C9A24B] text-[#C9A24B]'
+                  : 'text-[#C9A24B]'
+              }`}
+            />
+            {product.reviewCount && product.reviewCount > 0 && product.rating ? (
+              <span>
+                {product.rating.toFixed(1)} ({product.reviewCount})
+              </span>
+            ) : (
+              <span>Rate Product</span>
+            )}
+          </Link>
         </div>
 
         {/* Price & CTA */}

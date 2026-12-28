@@ -1,34 +1,55 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronRight,
   Sparkles,
   CheckCircle2,
-  Star,
-  Quote,
   HelpCircle,
 } from 'lucide-react';
-import { Product } from '@/lib/types';
+import { Product, ProductReview, ProductReviewSummary } from '@/lib/types';
 import { useLiveProduct, useLiveProducts } from '@/lib/store';
 import ProductGallery from './ProductGallery';
 import CustomizationEngine from './CustomizationEngine';
 import ProductCard from './ProductCard';
+import ProductReviewsSection from './ProductReviewsSection';
 
 interface ProductDetailLiveProps {
   initialProduct: Product;
   slug: string;
+  initialReviews?: ProductReview[];
+  initialReviewSummary?: ProductReviewSummary;
 }
 
 export const ProductDetailLive: React.FC<ProductDetailLiveProps> = ({
   initialProduct,
   slug,
+  initialReviews = [],
+  initialReviewSummary,
 }) => {
   const { product: liveProduct } = useLiveProduct(slug, initialProduct);
   const { allProducts } = useLiveProducts();
+  const [liveRatingState, setLiveRatingState] = useState<{
+    rating: number;
+    reviewCount: number;
+  } | null>(
+    initialReviewSummary && initialReviewSummary.totalReviews > 0
+      ? {
+          rating: initialReviewSummary.averageRating,
+          reviewCount: initialReviewSummary.totalReviews,
+        }
+      : null
+  );
 
-  const product = liveProduct || initialProduct;
+  const baseProduct = liveProduct || initialProduct;
+  const product: Product = liveRatingState
+    ? {
+        ...baseProduct,
+        rating: liveRatingState.rating,
+        reviewCount: liveRatingState.reviewCount,
+      }
+    : baseProduct;
 
   if (!product) {
     return (
@@ -191,84 +212,16 @@ export const ProductDetailLive: React.FC<ProductDetailLiveProps> = ({
         </div>
       </div>
 
-      {/* Verified Patron Reviews Section */}
-      <div className="mt-16 pt-12 border-t border-[#EBDDB4]">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <div className="flex items-center text-[#D4AF37]">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-4 h-4 fill-current" />
-                ))}
-              </div>
-              <span className="text-sm font-bold text-[#2A2620]">4.9 / 5.0</span>
-              <span className="text-xs text-[#6E675A]">(Based on verified orders)</span>
-            </div>
-            <h3 className="text-2xl font-serif font-bold text-[#2A2620]">
-              Client Testimonials & Unboxing Impressions
-            </h3>
-          </div>
-          <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-500/40 px-3 py-1.5 rounded-full flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> 100% Verified Gifting Patrons
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-6 rounded-2xl bg-[#F8F2E3] border border-[#EBDDB4] hover-luxury-card space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex text-[#D4AF37]">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                ))}
-              </div>
-              <Quote className="w-5 h-5 text-[#D4AF37]/30" />
-            </div>
-            <p className="text-xs text-[#5B5444] italic leading-relaxed">
-              &quot;The laser marking on the solid brass nameplate is microscopic perfection. Ordered this for our executive director and he was thoroughly impressed by the presentation box.&quot;
-            </p>
-            <div className="pt-2 border-t border-[#EBDDB4]/80">
-              <strong className="text-xs text-[#2A2620] block">Saurabh Kumar</strong>
-              <span className="text-[11px] text-[#6E675A]">Verified Corporate Buyer • Gurugram</span>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-[#F8F2E3] border border-[#EBDDB4] hover-luxury-card space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex text-[#D4AF37]">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                ))}
-              </div>
-              <Quote className="w-5 h-5 text-[#D4AF37]/30" />
-            </div>
-            <p className="text-xs text-[#5B5444] italic leading-relaxed">
-              &quot;The weight of the pen and the magnetic lock of the diary feel so luxurious. The gold engraving doesn&apos;t smudge or scratch even with daily office usage.&quot;
-            </p>
-            <div className="pt-2 border-t border-[#EBDDB4]/80">
-              <strong className="text-xs text-[#2A2620] block">Sweta Saha</strong>
-              <span className="text-[11px] text-[#6E675A]">Verified Individual Patron • Mumbai</span>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-[#F8F2E3] border border-[#EBDDB4] hover-luxury-card space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex text-[#D4AF37]">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                ))}
-              </div>
-              <Quote className="w-5 h-5 text-[#D4AF37]/30" />
-            </div>
-            <p className="text-xs text-[#5B5444] italic leading-relaxed">
-              &quot;Delivered in just 48 hours to Bengaluru with our company crest perfectly engraved. Packaging was so secure that not a single edge was dented.&quot;
-            </p>
-            <div className="pt-2 border-t border-[#EBDDB4]/80">
-              <strong className="text-xs text-[#2A2620] block">Raghav Singhania</strong>
-              <span className="text-[11px] text-[#6E675A]">Managing Partner • Bengaluru</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Customer Ratings & Reviews Studio (Interactive on ALL products) */}
+      <ProductReviewsSection
+        productId={product.id}
+        productName={product.name}
+        initialReviews={initialReviews}
+        initialSummary={initialReviewSummary}
+        onRatingUpdated={(avg, count) =>
+          setLiveRatingState({ rating: avg, reviewCount: count })
+        }
+      />
 
       {/* Product Frequently Asked Questions */}
       <div className="mt-16 pt-12 border-t border-[#EBDDB4]">
