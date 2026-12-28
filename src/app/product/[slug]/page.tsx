@@ -6,6 +6,7 @@ import ProductDetailLive from '@/components/product/ProductDetailLive';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 import { mapDbProductToModel } from '@/lib/productMapper';
 import { Product } from '@/lib/types';
+import { attachReviewSummariesToProducts, getProductReviews } from '@/lib/reviewsStore';
 
 interface ProductDetailPageProps {
   params: {
@@ -47,13 +48,19 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     notFound();
   }
 
+  const [reviewData, enrichedList] = await Promise.all([
+    getProductReviews(product.id),
+    attachReviewSummariesToProducts([product]),
+  ]);
+  const enrichedProduct = enrichedList[0] || product;
+
   // Structured Data for Google SEO
-  const productJsonLd = getProductStructuredData(product);
+  const productJsonLd = getProductStructuredData(enrichedProduct);
   const breadcrumbJsonLd = getBreadcrumbStructuredData([
     { name: 'Home', url: 'https://rynochi.com' },
     { name: 'Shop', url: 'https://rynochi.com/shop' },
-    { name: product.categoryName, url: `https://rynochi.com/category/${product.categoryId}` },
-    { name: product.name, url: `https://rynochi.com/product/${product.slug}` },
+    { name: enrichedProduct.categoryName, url: `https://rynochi.com/category/${enrichedProduct.categoryId}` },
+    { name: enrichedProduct.name, url: `https://rynochi.com/product/${enrichedProduct.slug}` },
   ]);
 
   return (
@@ -67,7 +74,12 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      <ProductDetailLive initialProduct={product} slug={params.slug} />
+      <ProductDetailLive
+        initialProduct={enrichedProduct}
+        slug={params.slug}
+        initialReviews={reviewData.reviews}
+        initialReviewSummary={reviewData.summary}
+      />
     </div>
   );
 }

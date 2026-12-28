@@ -5,6 +5,7 @@ import { getBreadcrumbStructuredData } from '@/lib/seo';
 import CategoryDetailLive from '@/components/product/CategoryDetailLive';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 import { mapDbProductToModel } from '@/lib/productMapper';
+import { attachReviewSummariesToProducts } from '@/lib/reviewsStore';
 import { Category, Product } from '@/lib/types';
 
 interface CategoryPageProps {
@@ -80,7 +81,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     }
   }
 
-  const categoryProducts = sourceProducts.filter((p) => matchCategoryProduct(p, category));
+  const enrichedProducts = await attachReviewSummariesToProducts(sourceProducts);
+  const categoryProducts = enrichedProducts.filter((p) => matchCategoryProduct(p, category));
 
   const breadcrumbsJsonLd = getBreadcrumbStructuredData([
     { name: 'Home', url: 'https://rynochi.com' },

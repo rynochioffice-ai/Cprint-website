@@ -4,6 +4,7 @@ import { PRODUCTS, CATEGORIES } from '@/lib/mockData';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
 import { mapDbProductToModel } from '@/lib/productMapper';
 import { isAdminAuthenticated } from '@/lib/serverAuth';
+import { attachReviewSummariesToProducts } from '@/lib/reviewsStore';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -66,7 +67,9 @@ export async function GET(request: Request) {
       const { data, error } = await query;
 
       if (!error && data && data.length > 0) {
-        const products = data.map(mapDbProductToModel);
+        const products = await attachReviewSummariesToProducts(
+          data.map(mapDbProductToModel)
+        );
         return NextResponse.json(
           { products },
           { headers: { 'Cache-Control': cacheHeader } }
@@ -77,7 +80,8 @@ export async function GET(request: Request) {
     }
   }
 
-  const fallback = includeInactive ? PRODUCTS : PRODUCTS.filter((p) => p.isActive);
+  const fallbackRaw = includeInactive ? PRODUCTS : PRODUCTS.filter((p) => p.isActive);
+  const fallback = await attachReviewSummariesToProducts(fallbackRaw);
   return NextResponse.json(
     { products: fallback },
     { headers: { 'Cache-Control': cacheHeader } }
