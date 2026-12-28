@@ -11,7 +11,7 @@ function CashfreeReturnContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = searchParams.get('order_id') || searchParams.get('orderNumber') || '';
-  const { clearCart } = useCart();
+  const { clearCart, removeItems } = useCart();
 
   const [statusMessage, setStatusMessage] = useState('Verifying your payment securely with Cashfree...');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -50,7 +50,21 @@ function CashfreeReturnContent() {
               : [data.order, ...existing];
             saveStoredOrders(updated);
           }
-          clearCart();
+          try {
+            const rawPending =
+              typeof window !== 'undefined'
+                ? sessionStorage.getItem('rynochi_pending_checkout_ids')
+                : null;
+            const pendingIds = rawPending ? JSON.parse(rawPending) : null;
+            if (Array.isArray(pendingIds) && pendingIds.length > 0) {
+              removeItems(pendingIds);
+              sessionStorage.removeItem('rynochi_pending_checkout_ids');
+            } else {
+              clearCart();
+            }
+          } catch {
+            clearCart();
+          }
           router.replace(`/payment/success?orderNumber=${encodeURIComponent(orderId)}`);
           return;
         }
@@ -73,7 +87,7 @@ function CashfreeReturnContent() {
     return () => {
       cancelled = true;
     };
-  }, [orderId, router, clearCart]);
+  }, [orderId, router, clearCart, removeItems]);
 
   return (
     <div className="min-h-screen bg-[#070C1E] py-16 flex items-center justify-center px-4">

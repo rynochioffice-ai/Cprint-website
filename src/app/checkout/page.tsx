@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -13,8 +13,10 @@ import {
   ChevronLeft,
   AlertCircle,
   Tag,
+  Trash2,
 } from 'lucide-react';
 import { useCart, useLiveSettings, refreshSharedSettings, saveStoredOrders, getStoredOrders } from '@/lib/store';
+import { computeCartTotals, DEFAULT_PRICING_RULES } from '@/lib/pricing';
 import { formatCurrency } from '@/lib/utils';
 import { ShippingAddress } from '@/lib/types';
 import Logo from '@/components/brand/Logo';
@@ -36,17 +38,77 @@ export default function CheckoutPage() {
   const {
     items,
     isLoaded,
-    subtotal,
-    customizationTotal,
-    discountAmount,
     couponCode,
     applyCoupon,
     removeCoupon,
+    updateQuantity,
+    removeItem,
+    removeItems,
+    clearCart,
+  } = useCart();
+
+  // Allow separating combined cart items at checkout (order individually or remove items)
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const knownItemIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    const currentIds = items.map((i) => i.id);
+    const currentSet = new Set(currentIds);
+
+    setSelectedItemIds((prev) => {
+      const preserved = prev.filter((id) => currentSet.has(id));
+      const newlyAdded = currentIds.filter((id) => !knownItemIdsRef.current.has(id));
+      const next = [...preserved, ...newlyAdded];
+      knownItemIdsRef.current = currentSet;
+      return next;
+    });
+  }, [items, isLoaded]);
+
+  const selectedSet = useMemo(() => new Set(selectedItemIds), [selectedItemIds]);
+  const checkoutItems = useMemo(
+    () => items.filter((item) => selectedSet.has(item.id)),
+    [items, selectedSet]
+  );
+
+  const pricingRules = useMemo(
+    () => ({
+      shippingFee: Number(settings?.shippingFee ?? DEFAULT_PRICING_RULES.shippingFee),
+      freeShippingThreshold: Number(
+        settings?.freeShippingThreshold ?? DEFAULT_PRICING_RULES.freeShippingThreshold
+      ),
+      taxRatePercent: Number(settings?.taxRatePercent ?? DEFAULT_PRICING_RULES.taxRatePercent),
+    }),
+    [settings]
+  );
+
+  const {
+    subtotal,
+    customizationTotal,
+    discountAmount,
     shippingFee,
     taxAmount,
     finalTotal,
-    clearCart,
-  } = useCart();
+  } = useMemo(
+    () => computeCartTotals(checkoutItems, couponCode, pricingRules),
+    [checkoutItems, couponCode, pricingRules]
+  );
+
+  const toggleItemSelection = (id: string) => {
+    setSelectedItemIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const orderOnlyItem = (id: string) => {
+    setSelectedItemIds([id]);
+    setErrorMessage(null);
+  };
+
+  const selectAllItems = () => {
+    setSelectedItemIds(items.map((i) => i.id));
+    setErrorMessage(null);
+  };
 
   // Clean empty form state for real customer checkout
   const [formData, setFormData] = useState({
@@ -141,6 +203,11 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (checkoutItems.length === 0) {
+      setErrorMessage('Please select at least 1 product in the order summary to proceed.');
+      return;
+    }
+
     if (!onlineGatewayEnabled && !codEnabled) {
       setErrorMessage('Checkout is temporarily paused in store settings. Please contact support.');
       return;
@@ -153,6 +220,18 @@ export default function CheckoutPage() {
     }
 
     setIsProcessing(true);
+
+    const orderedItemIds = checkoutItems.map((i) => i.id);
+    const completeCheckoutCartCleanup = () => {
+      if (orderedItemIds.length >= items.length) {
+        clearCart();
+      } else {
+        removeItems(orderedItemIds);
+      }
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('rynochi_pending_checkout_ids');
+      }
+    };
 
     try {
       const shippingAddress: ShippingAddress = {
@@ -169,11 +248,18 @@ export default function CheckoutPage() {
 
       // 1. Online Payment via Cashfree Payment Gateway
       if (paymentMethod === 'CASHFREE') {
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem(
+            'rynochi_pending_checkout_ids',
+            JSON.stringify(orderedItemIds)
+          );
+        }
+
         const res = await fetch('/api/cashfree/create-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            items,
+            items: checkoutItems,
             couponCode,
             customerName: formData.fullName.trim(),
             customerEmail: formData.email.trim(),
@@ -237,7 +323,7 @@ export default function CheckoutPage() {
 
           const currentOrders = getStoredOrders();
           saveStoredOrders([confirmedOrder, ...currentOrders]);
-          clearCart();
+          completeCheckoutCartCleanup();
           router.push(`/payment/success?orderNumber=${encodeURIComponent(data.orderId)}`);
           return;
         }
@@ -263,7 +349,7 @@ export default function CheckoutPage() {
             customerEmail: formData.email.trim(),
             customerPhone: formData.phone.trim(),
             shippingAddress,
-            items,
+            items: checkoutItems,
             couponCode,
             paymentMethod: 'CASH_ON_DELIVERY',
             customerNotes: formData.orderNotes.trim(),
@@ -277,7 +363,7 @@ export default function CheckoutPage() {
 
         const currentOrders = getStoredOrders();
         saveStoredOrders([orderData.order, ...currentOrders]);
-        clearCart();
+        completeCheckoutCartCleanup();
         router.push(`/payment/success?orderNumber=${encodeURIComponent(orderData.order.orderNumber)}`);
       }
     } catch (err: any) {
@@ -581,38 +667,136 @@ export default function CheckoutPage() {
           {/* Right: Order Review & Confirmation (5 Cols) */}
           <div className="lg:col-span-5 space-y-6">
             <div className="p-6 rounded-2xl bg-[#F8F2E3] border border-[#D4AF37]/30 shadow-xl space-y-4">
-              <h3 className="text-base font-serif font-bold text-[#2A2620] border-b border-[#EBDDB4] pb-3">
-                Items in this Order ({items.length})
-              </h3>
-
-              <div className="max-h-72 overflow-y-auto space-y-3 pr-1">
-                {items.map((item) => (
-                  <div key={item.id} className="flex gap-3 text-xs">
-                    <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-white border border-[#EBDDB4] flex-shrink-0">
-                      <Image
-                        src={getItemImage(item)}
-                        alt={item.product?.name || 'Personalized Gift'}
-                        fill
-                        className="object-contain p-1 mix-blend-multiply"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-semibold text-gray-800 line-clamp-2 leading-snug">
-                        {item.product?.name || 'Personalized Gift'}
-                      </h4>
-                      <p className="text-[11px] text-[#6E675A]">Qty: {item.quantity}</p>
-                      {item.customization?.customText && (
-                        <p className="text-[10px] text-[#D4AF37] truncate">
-                          Engraved: &quot;{item.customization.customText}&quot;
-                        </p>
-                      )}
-                    </div>
-                    <div className="text-right font-serif font-semibold text-[#2A2620]">
-                      {formatCurrency(item.totalPrice)}
-                    </div>
-                  </div>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EBDDB4] pb-3">
+                <div>
+                  <h3 className="text-base font-serif font-bold text-[#2A2620]">
+                    Items in this Order ({checkoutItems.length} of {items.length})
+                  </h3>
+                  {items.length > 1 && (
+                    <p className="text-[11px] text-[#6E675A]">
+                      Uncheck or click &quot;Order Only This&quot; to order combined products separately.
+                    </p>
+                  )}
+                </div>
+                {items.length > 1 && checkoutItems.length < items.length && (
+                  <button
+                    type="button"
+                    onClick={selectAllItems}
+                    className="text-[11px] font-bold text-[#8F6A17] hover:underline cursor-pointer"
+                  >
+                    Select All ({items.length})
+                  </button>
+                )}
               </div>
+
+              <div className="max-h-96 overflow-y-auto space-y-3 pr-1">
+                {items.map((item) => {
+                  const isSelected = selectedSet.has(item.id);
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-3 rounded-xl border transition-all text-xs space-y-2 ${
+                        isSelected
+                          ? 'bg-white border-[#D9C48C] shadow-sm'
+                          : 'bg-white/40 border-[#EBDDB4]/70 opacity-65'
+                      }`}
+                    >
+                      <div className="flex gap-3 items-start">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleItemSelection(item.id)}
+                          aria-label={`Include ${item.product?.name || 'item'} in this order`}
+                          className="mt-1 w-4 h-4 accent-[#C9A24B] cursor-pointer flex-shrink-0"
+                        />
+                        <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-[#FFFDF8] border border-[#EBDDB4] flex-shrink-0">
+                          <Image
+                            src={getItemImage(item)}
+                            alt={item.product?.name || 'Personalized Gift'}
+                            fill
+                            className="object-contain p-1 mix-blend-multiply"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-semibold text-gray-800 line-clamp-2 leading-snug">
+                            {item.product?.name || 'Personalized Gift'}
+                          </h4>
+                          {item.variantName && (
+                            <p className="text-[11px] text-[#7A5C16]">Finish: {item.variantName}</p>
+                          )}
+                          {item.customization?.customText && (
+                            <p className="text-[10px] text-[#8F6A17] font-semibold truncate">
+                              Engraved: &quot;{item.customization.customText}&quot;
+                            </p>
+                          )}
+                        </div>
+                        <div className="text-right font-serif font-bold text-[#2A2620] whitespace-nowrap">
+                          {formatCurrency(item.totalPrice)}
+                        </div>
+                      </div>
+
+                      {/* Quantity Stepper, Order Separately & Remove Controls */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EBDDB4]/60 pl-6">
+                        <div className="flex items-center border border-[#D9C48C] bg-[#FFFDF8] rounded-lg">
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(item.id, -1)}
+                            className="px-2 py-0.5 text-xs font-bold text-[#6E675A] hover:text-[#2A2620] cursor-pointer"
+                            aria-label="Decrease quantity"
+                          >
+                            -
+                          </button>
+                          <span className="px-2 py-0.5 text-xs font-semibold text-[#2A2620]">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(item.id, 1)}
+                            className="px-2 py-0.5 text-xs font-bold text-[#6E675A] hover:text-[#2A2620] cursor-pointer"
+                            aria-label="Increase quantity"
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {items.length > 1 && !(isSelected && checkoutItems.length === 1) && (
+                            <button
+                              type="button"
+                              onClick={() => orderOnlyItem(item.id)}
+                              className="px-2.5 py-1 rounded-lg bg-[#FBF3DC] border border-[#D9C48C] text-[11px] font-bold text-[#7A5C16] hover:bg-[#F0DFAE] transition-colors cursor-pointer"
+                            >
+                              Order Only This
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeItem(item.id)}
+                            className="p-1.5 rounded-lg text-[#6E675A] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="Remove from order"
+                            aria-label="Remove item from cart"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {items.length > 1 && checkoutItems.length > 0 && checkoutItems.length < items.length && (
+                <div className="px-3 py-2 rounded-xl bg-white border border-[#D9C48C] text-[11px] text-[#5B5444]">
+                  Ordering <strong className="text-[#7A5C16]">{checkoutItems.length}</strong> selected item(s) now. The remaining{' '}
+                  <strong>{items.length - checkoutItems.length}</strong> item(s) will stay saved in your bag for a separate order.
+                </div>
+              )}
+
+              {checkoutItems.length === 0 && (
+                <div className="px-3 py-2.5 rounded-xl bg-rose-50 border border-rose-300 text-[11px] font-semibold text-rose-700">
+                  No item selected for this order. Tick at least 1 product above or click Select All.
+                </div>
+              )}
 
               {/* Coupon Input inside Checkout */}
               {!couponCode && (
@@ -688,7 +872,7 @@ export default function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={isProcessing || (!onlineGatewayEnabled && !codEnabled)}
+                disabled={isProcessing || checkoutItems.length === 0 || (!onlineGatewayEnabled && !codEnabled)}
                 className="btn-luxury-gold w-full py-4 px-6 rounded-xl font-bold text-sm tracking-wide text-navy-950 shadow-xl shadow-[#D4AF37]/25 flex items-center justify-center gap-2 group/btn disabled:opacity-50"
               >
                 {isProcessing ? (

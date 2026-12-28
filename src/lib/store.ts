@@ -583,6 +583,23 @@ export function useCart() {
   const removeItem = (id: string) => {
     const current = getStoredCart();
     const updated = current.filter((i) => i.id !== id);
+    if (updated.length === 0) {
+      saveStoredCoupon('');
+      setCouponCode('');
+    }
+    saveStoredCart(updated);
+    setItems(updated);
+  };
+
+  const removeItems = (ids: string[]) => {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    const idSet = new Set(ids);
+    const current = getStoredCart();
+    const updated = current.filter((i) => !idSet.has(i.id));
+    if (updated.length === 0) {
+      saveStoredCoupon('');
+      setCouponCode('');
+    }
     saveStoredCart(updated);
     setItems(updated);
   };
@@ -628,6 +645,7 @@ export function useCart() {
     addItem,
     updateQuantity,
     removeItem,
+    removeItems,
     clearCart,
     couponCode: appliedCoupon || '',
     applyCoupon,
