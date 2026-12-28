@@ -121,6 +121,7 @@ ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.store_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.product_reviews ENABLE ROW LEVEL SECURITY;
 
 -- 3. RLS Policies
 -- Categories: Anyone can read
@@ -134,6 +135,10 @@ DROP POLICY IF EXISTS "Public read products" ON public.products;
 CREATE POLICY "Public read products" ON public.products FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Admin write products" ON public.products;
 CREATE POLICY "Admin write products" ON public.products FOR ALL USING (true) WITH CHECK (true);
+
+-- Product Reviews: Public can read approved reviews; server writes via service role
+DROP POLICY IF EXISTS "Public read approved product reviews" ON public.product_reviews;
+CREATE POLICY "Public read approved product reviews" ON public.product_reviews FOR SELECT USING (is_approved = true);
 
 -- Orders: Anyone can create order and read their order
 DROP POLICY IF EXISTS "Public create orders" ON public.orders;
@@ -164,6 +169,13 @@ BEGIN
     WHERE pubname = 'supabase_realtime' AND tablename = 'products'
   ) THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.products;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables 
+    WHERE pubname = 'supabase_realtime' AND tablename = 'product_reviews'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.product_reviews;
   END IF;
 END $$;
 
