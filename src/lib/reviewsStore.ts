@@ -477,6 +477,10 @@ export async function attachReviewSummariesToProducts(
         reviewCount: live.reviewCount,
       };
     }
-    return product;
+    return {
+      ...product,
+      rating: undefined,
+      reviewCount: 0,
+    };
   });
 }

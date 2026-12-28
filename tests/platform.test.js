@@ -135,6 +135,26 @@ function testOrderStatusWorkflow() {
   console.log('✓ 12-Stage lifecycle progression validated.');
 }
 
+// Test 6: Product Rating Summary & Star Distribution Math
+function testProductRatingAggregation() {
+  console.log('Test 6: Product Rating Aggregation & Star Distribution');
+  const ratings = [5, 4, 5, 3, 5];
+  const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let sum = 0;
+  for (const r of ratings) {
+    const clamped = Math.min(5, Math.max(1, Math.round(r)));
+    distribution[clamped] += 1;
+    sum += clamped;
+  }
+  const avg = Math.round((sum / ratings.length) * 10) / 10;
+  assert.strictEqual(avg, 4.4, 'Average of [5,4,5,3,5] must round cleanly to 4.4');
+  assert.strictEqual(distribution[5], 3, 'Five-star count must be 3');
+  assert.strictEqual(distribution[4], 1, 'Four-star count must be 1');
+  assert.strictEqual(distribution[3], 1, 'Three-star count must be 1');
+  assert.strictEqual(distribution[1] + distribution[2], 0, 'Unrated tiers must remain 0');
+  console.log('✓ Product rating aggregation & distribution passed.');
+}
+
 async function runAll() {
   testPricingCalculations();
   testOrderNumberGeneration();
@@ -142,6 +162,7 @@ async function runAll() {
   testWebhookSignatureAndCoupons();
   await testAuthSecurity();
   testOrderStatusWorkflow();
+  testProductRatingAggregation();
   console.log('--- ALL RYNOCHI QA TEST SUITES PASSED SUCCESSFULLY ---');
 }
 

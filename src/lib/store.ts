@@ -283,7 +283,9 @@ async function fetchSharedProducts(force = false): Promise<Product[] | null> {
     return inFlightProductsPromise;
   }
 
-  inFlightProductsPromise = fetch('/api/products')
+  inFlightProductsPromise = fetch(force ? `/api/products?_t=${now}` : '/api/products', {
+    cache: force ? 'no-store' : 'default',
+  })
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       if (data?.products && Array.isArray(data.products) && data.products.length > 0) {
