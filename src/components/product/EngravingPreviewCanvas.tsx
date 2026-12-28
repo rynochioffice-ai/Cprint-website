@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import { Sparkles, Eye, RotateCw } from 'lucide-react';
+import { getProductKind } from '@/lib/categorySpecs';
 
 interface EngravingPreviewCanvasProps {
   productImage: string;
@@ -14,6 +15,8 @@ interface EngravingPreviewCanvasProps {
   placement: string;
   uploadedLogoUrl?: string | null;
   sku: string;
+  categoryId?: string;
+  categoryName?: string;
 }
 
 export const EngravingPreviewCanvas: React.FC<EngravingPreviewCanvasProps> = ({
@@ -25,6 +28,8 @@ export const EngravingPreviewCanvas: React.FC<EngravingPreviewCanvasProps> = ({
   placement,
   uploadedLogoUrl,
   sku,
+  categoryId,
+  categoryName,
 }) => {
   const [zoomActive, setZoomActive] = useState(false);
   const [isRotating, setIsRotating] = useState(false);
@@ -57,10 +62,11 @@ export const EngravingPreviewCanvas: React.FC<EngravingPreviewCanvasProps> = ({
     return 'text-xs sm:text-sm tracking-widest';
   };
 
-  // Determine mockup overlay coordinates based on product SKU / type
+  // Determine mockup overlay coordinates based on product category, name & SKU
   const safeSku = sku || '';
-  const isDiary = safeSku.includes('DIA') || safeSku.includes('SET');
-  const isPen = safeSku.includes('PEN');
+  const productKind = getProductKind(categoryId, categoryName, productName, safeSku);
+  const isPen = productKind === 'PEN';
+  const isPlaqueProduct = !isPen; // Keychains, Diaries, Card Holders & Combo Sets show gold plaque preview
   const safeProductImage = productImage || '/images/products-optimized/1.png';
   const safeProductName = productName || 'Personalized Gift';
 
@@ -80,8 +86,8 @@ export const EngravingPreviewCanvas: React.FC<EngravingPreviewCanvasProps> = ({
         />
 
         {/* Live Laser Engraving Mockup Overlays */}
-        {/* Case A: Diary Gold Brass Nameplate Overlay */}
-        {isDiary && engravedText && (
+        {/* Case A: Keychain / Diary / Card Holder / Set Gold Brass Plate Overlay */}
+        {isPlaqueProduct && engravedText && (
           <div
             className="absolute transition-all duration-300 pointer-events-none"
             style={{

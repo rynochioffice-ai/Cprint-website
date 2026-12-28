@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Sparkles,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Product, ProductVariant, CustomizationDetails } from '@/lib/types';
 import { getBaselineRatingStats } from '@/lib/ratingDefaults';
+import { getPlacementOptionsForProduct, isPenProductOrCategory } from '@/lib/categorySpecs';
 import { formatCurrency, calculateDiscountPercentage } from '@/lib/utils';
 import { useCart } from '@/lib/store';
 import EngravingPreviewCanvas from './EngravingPreviewCanvas';
@@ -30,6 +31,13 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
   const { addItem } = useCart();
 
   const safeSku = product?.sku || '';
+  const placementOptions = useMemo(() => getPlacementOptionsForProduct(product), [product]);
+  const showsPenCapField = isPenProductOrCategory(
+    product?.categoryId,
+    product?.categoryName,
+    product?.name,
+    safeSku
+  );
 
   // Selected variant
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(
@@ -41,10 +49,12 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
   const [secondaryText, setSecondaryText] = useState('');
   const [selectedFont, setSelectedFont] = useState('Great Vibes');
   const [selectedPlacement, setSelectedPlacement] = useState(
-    safeSku.includes('DIA') || safeSku.includes('SET')
-      ? 'Center Brass Nameplate'
-      : 'Pen Barrel Center'
+    placementOptions[0] || 'Center Brass Nameplate'
   );
+
+  useEffect(() => {
+    setSelectedPlacement(placementOptions[0] || 'Center Brass Nameplate');
+  }, [product?.id, placementOptions]);
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [uploadedLogo, setUploadedLogo] = useState<{
     file: File | null;
@@ -244,6 +254,8 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
           placement={selectedPlacement}
           uploadedLogoUrl={uploadedLogo.previewUrl}
           sku={safeSku}
+          categoryId={product?.categoryId}
+          categoryName={product?.categoryName}
         />
       </div>
 
@@ -312,11 +324,11 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
         </div>
 
         {/* 2. Secondary Text (e.g. Pen cap or designation) */}
-        {product.sku.includes('PEN') && (
+        {showsPenCapField && (
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
               <label className="font-semibold text-[#F3E5AB]">
-                Designation / Organization for Cap (Optional)
+                Designation / Organization (Optional)
               </label>
               <span className="text-[#E5C76B]">{secondaryText.length} / 20 chars</span>
             </div>
@@ -368,12 +380,7 @@ export const CustomizationEngine: React.FC<CustomizationEngineProps> = ({ produc
             Engraving Placement:
           </label>
           <div className="flex flex-wrap gap-2">
-            {[
-              product.sku.includes('DIA') || product.sku.includes('SET')
-                ? 'Center Brass Nameplate'
-                : 'Pen Barrel Center',
-              product.sku.includes('SET') ? 'Both Diary & Pen' : 'Pen Clip Top Section',
-            ].map((place) => (
+            {placementOptions.map((place) => (
               <button
                 key={place}
                 type="button"

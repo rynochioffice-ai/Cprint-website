@@ -9,6 +9,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { Product, ProductReview, ProductReviewSummary } from '@/lib/types';
+import { isPenProductOrCategory } from '@/lib/categorySpecs';
 import { useLiveProduct, useLiveProducts } from '@/lib/store';
 import ProductGallery from './ProductGallery';
 import CustomizationEngine from './CustomizationEngine';
@@ -190,6 +191,18 @@ export const ProductDetailLive: React.FC<ProductDetailLiveProps> = ({
                       ...(product.specifications || {}),
                     }).map(([key, val], idx) => {
                       if (!val) return null;
+                      if (
+                        key === 'Pen Mechanism' &&
+                        (String(val) === 'Not Sure' ||
+                          !isPenProductOrCategory(
+                            product.categoryId,
+                            product.categoryName,
+                            product.name,
+                            product.sku
+                          ))
+                      ) {
+                        return null;
+                      }
                       return (
                         <tr
                           key={key}

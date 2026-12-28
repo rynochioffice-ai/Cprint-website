@@ -20,6 +20,12 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { getStoredProducts, saveStoredProducts, getStoredCategories } from '@/lib/store';
+import {
+  getDefaultSpecsForCategory,
+  getSpecPlaceholdersForCategory,
+  isPenProductOrCategory,
+  sanitizeSpecsForCategory,
+} from '@/lib/categorySpecs';
 import { Product, Category } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
@@ -337,18 +343,29 @@ export default function AdminProductsPage() {
     e.preventDefault();
     if (!editingProduct) return;
 
+    const cleanedProduct: Product = {
+      ...editingProduct,
+      specifications: sanitizeSpecsForCategory(
+        editingProduct.specifications,
+        editingProduct.categoryId,
+        editingProduct.categoryName,
+        editingProduct.name,
+        editingProduct.sku
+      ),
+    };
+
     setIsSaving(true);
     showToast('Saving & syncing product to database...');
 
-    const updated = products.map((p) => (p.id === editingProduct.id ? editingProduct : p));
+    const updated = products.map((p) => (p.id === cleanedProduct.id ? cleanedProduct : p));
     setProducts(updated);
     saveStoredProducts(updated);
 
     try {
-      const apiRes = await fetch(`/api/products/${editingProduct.id}`, {
+      const apiRes = await fetch(`/api/products/${cleanedProduct.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editingProduct),
+        body: JSON.stringify(cleanedProduct),
       });
 
       const apiData = await apiRes.json().catch(() => ({}));
@@ -389,6 +406,20 @@ export default function AdminProductsPage() {
 
     const matchedCat = categories.find((c) => c.id === newProd.categoryId);
 
+    const resolvedCategoryId = newProd.categoryId || 'cat-keychain';
+    const resolvedCategoryName = matchedCat?.name || 'Keychain';
+    const defaultSpecs = getDefaultSpecsForCategory(resolvedCategoryId, resolvedCategoryName);
+    const mergedSpecs = sanitizeSpecsForCategory(
+      {
+        ...defaultSpecs,
+        ...(newProd.specifications || {}),
+      },
+      resolvedCategoryId,
+      resolvedCategoryName,
+      newProd.name,
+      newProd.sku
+    );
+
     const created: Product = {
       id: `prod_${Date.now()}`,
       name: newProd.name,
@@ -396,8 +427,8 @@ export default function AdminProductsPage() {
       sku: newProd.sku,
       shortDescription: newProd.shortDescription || 'Bespoke executive gift item.',
       description: newProd.description || 'Precision crafted with high-grade materials.',
-      categoryId: newProd.categoryId || 'cat-keychain',
-      categoryName: matchedCat?.name || 'Keychain',
+      categoryId: resolvedCategoryId,
+      categoryName: resolvedCategoryName,
       basePrice: Number(newProd.basePrice) || 999,
       discountPrice: newProd.discountPrice ? Number(newProd.discountPrice) : undefined,
       stock: Number(newProd.stock) || 50,
@@ -409,19 +440,7 @@ export default function AdminProductsPage() {
       isNewArrival: Boolean(newProd.isNewArrival),
       isActive: true,
       images: (newProd.images && newProd.images.length > 0) ? newProd.images : ['/images/products-optimized/1.png'],
-      specifications: newProd.specifications || {
-        Brand: 'RYNOCHI',
-        'Product Type': 'Ball Pen',
-        'Main Colour': 'Black',
-        'Accent Colour': 'Gold',
-        Material: 'Solid Machined Brass',
-        'Pen Mechanism': 'Twist Mechanism',
-        Design: 'Textured Designer Grip',
-        Personalization: 'Custom Name Engraving',
-        Style: 'Luxury Executive',
-        Collection: 'Premium Collection',
-        'Ideal For': 'Men & Women',
-      },
+      specifications: mergedSpecs,
       rating: 5.0,
       reviewCount: 1,
     };
@@ -992,10 +1011,18 @@ export default function AdminProductsPage() {
                       value={editingProduct.categoryId}
                       onChange={(e) => {
                         const cat = categories.find((c) => c.id === e.target.value);
+                        const nextCatName = cat?.name || editingProduct.categoryName;
                         setEditingProduct({
                           ...editingProduct,
                           categoryId: e.target.value,
-                          categoryName: cat?.name || editingProduct.categoryName,
+                          categoryName: nextCatName,
+                          specifications: sanitizeSpecsForCategory(
+                            editingProduct.specifications,
+                            e.target.value,
+                            nextCatName,
+                            editingProduct.name,
+                            editingProduct.sku
+                          ),
                         });
                       }}
                       className="w-full px-3 py-2 rounded-xl bg-navy-900 border border-navy-700 text-white focus:outline-none focus:border-[#D4AF37]"
@@ -1040,14 +1067,26 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              {/* SECTION: SPECIFICATIONS & MECHANISM */}
+              {/* SECTION: SPECIFICATIONS */}
+              {(() => {
+                const editShowPenMech = isPenProductOrCategory(
+                  editingProduct.categoryId,
+                  editingProduct.categoryName,
+                  editingProduct.name,
+                  editingProduct.sku
+                );
+                const editPlaceholders = getSpecPlaceholdersForCategory(
+                  editingProduct.categoryId,
+                  editingProduct.categoryName
+                );
+                return (
               <div className="p-4 rounded-2xl bg-navy-950 border border-navy-800 space-y-3">
                 <div className="border-b border-navy-800 pb-2">
                   <h4 className="text-xs font-bold text-[#D4AF37] tracking-wider uppercase">
                     Product Specifications (Shown in details table)
                   </h4>
                   <p className="text-[11px] text-gray-400">
-                    Product Type, Material, Main Colour, Accent Colour & Pen Mechanism
+                    {editPlaceholders.subtitle}
                   </p>
                 </div>
 
@@ -1057,7 +1096,7 @@ export default function AdminProductsPage() {
                     <label className="text-gray-300 font-medium block">Product Type</label>
                     <input
                       type="text"
-                      placeholder="e.g. Ball Pen, Rollerball Pen, Keychain"
+                      placeholder={editPlaceholders.productTypePlaceholder}
                       value={editingProduct.specifications?.['Product Type'] || ''}
                       onChange={(e) =>
                         setEditingProduct({
@@ -1072,7 +1111,8 @@ export default function AdminProductsPage() {
                     />
                   </div>
 
-                  {/* Pen Mechanism */}
+                  {/* Pen Mechanism (shown only for Pen categories) */}
+                  {editShowPenMech && (
                   <div className="space-y-1">
                     <label className="text-gray-300 font-medium block">Pen Mechanism</label>
                     <select
@@ -1094,13 +1134,14 @@ export default function AdminProductsPage() {
                       <option value="Not Sure">Not Sure</option>
                     </select>
                   </div>
+                  )}
 
                   {/* Material */}
                   <div className="space-y-1">
                     <label className="text-gray-300 font-medium block">Material</label>
                     <input
                       type="text"
-                      placeholder="e.g. Metal, Solid Brass, Vegan Leather"
+                      placeholder={editPlaceholders.materialPlaceholder}
                       value={editingProduct.specifications?.['Material'] || ''}
                       onChange={(e) =>
                         setEditingProduct({
@@ -1160,7 +1201,7 @@ export default function AdminProductsPage() {
                     <label className="text-gray-300 font-medium block">Design</label>
                     <input
                       type="text"
-                      placeholder="e.g. Textured Designer Grip"
+                      placeholder={editPlaceholders.designPlaceholder}
                       value={editingProduct.specifications?.['Design'] || ''}
                       onChange={(e) =>
                         setEditingProduct({
@@ -1236,6 +1277,8 @@ export default function AdminProductsPage() {
                   </div>
                 </div>
               </div>
+                );
+              })()}
 
               {/* SECTION 4: TOGGLES */}
               <div className="flex flex-wrap gap-5 pt-1">
@@ -1367,10 +1410,18 @@ export default function AdminProductsPage() {
                   value={newProd.categoryId}
                   onChange={(e) => {
                     const cat = categories.find((c) => c.id === e.target.value);
+                    const nextCatName = cat?.name || newProd.categoryName;
                     setNewProd({
                       ...newProd,
                       categoryId: e.target.value,
-                      categoryName: cat?.name || newProd.categoryName,
+                      categoryName: nextCatName,
+                      specifications: sanitizeSpecsForCategory(
+                        newProd.specifications,
+                        e.target.value,
+                        nextCatName,
+                        newProd.name,
+                        newProd.sku
+                      ),
                     });
                   }}
                   className="w-full px-3 py-2 rounded-xl bg-navy-900 border border-navy-700 text-white focus:outline-none focus:border-[#D4AF37]"
@@ -1609,14 +1660,26 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              {/* SECTION: SPECIFICATIONS & MECHANISM */}
+              {/* SECTION: SPECIFICATIONS */}
+              {(() => {
+                const newShowPenMech = isPenProductOrCategory(
+                  newProd.categoryId,
+                  newProd.categoryName,
+                  newProd.name,
+                  newProd.sku
+                );
+                const newPlaceholders = getSpecPlaceholdersForCategory(
+                  newProd.categoryId,
+                  newProd.categoryName
+                );
+                return (
               <div className="p-4 rounded-2xl bg-navy-950 border border-navy-800 space-y-3">
                 <div className="border-b border-navy-800 pb-2">
                   <h4 className="text-xs font-bold text-[#D4AF37] tracking-wider uppercase">
                     Product Specifications (Shown in details table)
                   </h4>
                   <p className="text-[11px] text-gray-400">
-                    Product Type, Material, Main Colour, Accent Colour & Pen Mechanism
+                    {newPlaceholders.subtitle}
                   </p>
                 </div>
 
@@ -1626,7 +1689,7 @@ export default function AdminProductsPage() {
                     <label className="text-gray-300 font-medium block">Product Type</label>
                     <input
                       type="text"
-                      placeholder="e.g. Ball Pen, Rollerball Pen, Keychain"
+                      placeholder={newPlaceholders.productTypePlaceholder}
                       value={newProd.specifications?.['Product Type'] || ''}
                       onChange={(e) =>
                         setNewProd({
@@ -1641,7 +1704,8 @@ export default function AdminProductsPage() {
                     />
                   </div>
 
-                  {/* Pen Mechanism */}
+                  {/* Pen Mechanism (shown only for Pen categories) */}
+                  {newShowPenMech && (
                   <div className="space-y-1">
                     <label className="text-gray-300 font-medium block">Pen Mechanism</label>
                     <select
@@ -1663,13 +1727,14 @@ export default function AdminProductsPage() {
                       <option value="Not Sure">Not Sure</option>
                     </select>
                   </div>
+                  )}
 
                   {/* Material */}
                   <div className="space-y-1">
                     <label className="text-gray-300 font-medium block">Material</label>
                     <input
                       type="text"
-                      placeholder="e.g. Metal, Solid Brass, Vegan Leather"
+                      placeholder={newPlaceholders.materialPlaceholder}
                       value={newProd.specifications?.['Material'] || ''}
                       onChange={(e) =>
                         setNewProd({
@@ -1729,7 +1794,7 @@ export default function AdminProductsPage() {
                     <label className="text-gray-300 font-medium block">Design</label>
                     <input
                       type="text"
-                      placeholder="e.g. Textured Designer Grip"
+                      placeholder={newPlaceholders.designPlaceholder}
                       value={newProd.specifications?.['Design'] || ''}
                       onChange={(e) =>
                         setNewProd({
@@ -1805,6 +1870,8 @@ export default function AdminProductsPage() {
                   </div>
                 </div>
               </div>
+                );
+              })()}
 
               <div className="flex gap-4 pt-2">
                 <label className="flex items-center gap-2 cursor-pointer text-gray-300">
