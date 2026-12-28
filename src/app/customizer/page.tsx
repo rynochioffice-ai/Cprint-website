@@ -16,6 +16,7 @@ import {
   ChevronLeft,
 } from 'lucide-react';
 import { PRODUCTS } from '@/lib/mockData';
+import { getPlacementOptionsForProduct } from '@/lib/categorySpecs';
 import { Product } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { useCart } from '@/lib/store';
@@ -61,11 +62,8 @@ export default function CustomizerStudioPage() {
 
   const handleProductSwitch = (prod: Product) => {
     setSelectedProduct(prod);
-    if (prod.sku.includes('DIA') || prod.sku.includes('SET')) {
-      setPlacement('Center Brass Nameplate');
-    } else {
-      setPlacement('Pen Barrel Center');
-    }
+    const options = getPlacementOptionsForProduct(prod);
+    setPlacement(options[0] || 'Center Brass Nameplate');
   };
 
   const unitPrice = selectedProduct.discountPrice || selectedProduct.basePrice;
@@ -164,6 +162,8 @@ export default function CustomizerStudioPage() {
               placement={placement}
               uploadedLogoUrl={uploadedLogoUrl}
               sku={selectedProduct.sku}
+              categoryId={selectedProduct.categoryId}
+              categoryName={selectedProduct.categoryName}
             />
 
             <div className="p-4 rounded-xl bg-navy-950 border border-navy-800 text-xs text-gray-400 flex items-center justify-between">

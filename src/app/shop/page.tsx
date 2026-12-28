@@ -4,6 +4,7 @@ import React, { useState, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Search, Filter, SlidersHorizontal, ArrowUpDown, Sparkles, X } from 'lucide-react';
 import ProductCard from '@/components/product/ProductCard';
+import { isPenProductOrCategory } from '@/lib/categorySpecs';
 import { useLiveProducts, useLiveCategories } from '@/lib/store';
 import { Product } from '@/lib/types';
 
@@ -220,7 +221,12 @@ function ShopContent() {
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
+                    onClick={() => {
+                      setSelectedCategory(cat.id);
+                      if (!isPenProductOrCategory(cat.id, cat.name)) {
+                        setSelectedMechanism('all');
+                      }
+                    }}
                     className={`w-full text-left px-3 py-1.5 rounded-lg text-xs transition-all duration-200 flex justify-between items-center ${
                       selectedCategory === cat.id
                         ? 'bg-[#D4AF37]/20 text-[#7A5C16] font-semibold border border-[#D4AF37]/40 shadow-sm'
@@ -236,7 +242,12 @@ function ShopContent() {
               </div>
             </div>
 
-            {/* Pen Mechanism Filter */}
+            {/* Pen Mechanism Filter (shown only for All or Pen categories) */}
+            {(selectedCategory === 'all' ||
+              isPenProductOrCategory(
+                selectedCategory,
+                categories.find((c) => c.id === selectedCategory || c.slug === selectedCategory)?.name
+              )) && (
             <div className="space-y-2 border-t border-[#EBDDB4] pt-4">
               <label className="text-xs font-semibold text-[#7A5C16] uppercase tracking-wider block">
                 Pen Mechanism
@@ -268,6 +279,7 @@ function ShopContent() {
                 ))}
               </div>
             </div>
+            )}
 
             {/* Price Filter */}
             <div className="space-y-2 border-t border-[#EBDDB4] pt-4">
