@@ -32,6 +32,33 @@ export function generateStaticParams() {
   return [...primarySlugs, ...legacySlugs];
 }
 
+export default async function CategoryPage({ params }: CategoryPageProps) {
+  const directCategory = CATEGORIES.find((c) => c.slug === params.slug);
+  const aliasSlug = SLUG_ALIASES[params.slug];
+  const category =
+    directCategory ||
+    (aliasSlug ? CATEGORIES.find((c) => c.slug === aliasSlug) : undefined);
+
+  if (!category) {
+    notFound();
+  }
+
+  let sourceProducts: Product[] = PRODUCTS;
+  if (isSupabaseConfigured) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('products')
+        .select('*')
+        .eq('is_active', true)
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data) && data.length > 0) {
+        sourceProducts = data.map(mapDbProductToModel);
+      }
+    } catch {
+      // fallback to static PRODUCTS
+    }
+  }
+
   const enrichedProducts = await attachReviewSummariesToProducts(sourceProducts);
   const categoryProducts = enrichedProducts.filter((p) =>
     doesProductBelongToCategory(p, category)
