@@ -46,12 +46,14 @@ export function getProductKind(
   }
   if (
     categoryId === 'cat-card-holder' ||
+    categoryId === 'cat-cards-holder' ||
     (catHay.includes('card') && !catHay.includes('pen') && !catHay.includes('diar'))
   ) {
     return 'CARD_HOLDER';
   }
   if (
     categoryId === 'cat-combo-sets' ||
+    categoryId === 'cat-combo-gift-sets' ||
     categoryId === 'cat-corporate' ||
     catHay.includes('combo') ||
     catHay.includes('corporate')
@@ -251,4 +253,133 @@ export function sanitizeSpecsForCategory(
     delete cleaned['Pen Mechanism'];
   }
   return cleaned;
+}
+
+export function doesProductBelongToCategory(
+  p: Partial<Product> | null | undefined,
+  category?: { id?: string; slug?: string; name?: string } | null
+): boolean {
+  if (!p || !category) return false;
+  const catSlug = (category.slug || '').toLowerCase();
+  const catId = (category.id || '').toLowerCase();
+  const catName = (category.name || '').toLowerCase();
+  const pCatId = (p.categoryId || '').toLowerCase();
+  const pCatName = (p.categoryName || '').toLowerCase();
+  const pName = (p.name || '').toLowerCase();
+  const pSku = (p.sku || '').toLowerCase();
+
+  if ((catId && pCatId === catId) || (catName && pCatName === catName)) {
+    return true;
+  }
+
+  const isDiaryProduct =
+    pCatId === 'cat-diaries' ||
+    pCatName.includes('diary') ||
+    pName.includes('diary') ||
+    pName.includes('notebook') ||
+    pName.includes('journal');
+
+  const isKeychainProduct =
+    pCatId === 'cat-keychain' ||
+    pCatName.includes('keychain') ||
+    pName.includes('keychain') ||
+    pName.includes('keyring');
+
+  const isCardHolderProduct =
+    pCatId === 'cat-cards-holder' ||
+    pCatId === 'cat-card-holder' ||
+    pCatName.includes('card') ||
+    pName.includes('card holder') ||
+    pName.includes('card case');
+
+  const isComboProduct =
+    pCatId === 'cat-gift-sets' ||
+    pCatId === 'cat-pen-keychain' ||
+    pCatId === 'cat-pen-diary-card' ||
+    pCatId === 'cat-combo-gift-sets' ||
+    pCatId === 'cat-combo-sets' ||
+    pCatId === 'cat-corporate' ||
+    pCatName.includes('gift set') ||
+    pCatName.includes('combo') ||
+    pCatName.includes('pen and keychain') ||
+    (pCatName.includes('card holder') && pCatName.includes('pen'));
+
+  const isSinglePenProduct =
+    pCatId === 'cat-pens' ||
+    pCatId === 'cat-metal-pens' ||
+    pCatId === 'cat-stylus' ||
+    (!isDiaryProduct &&
+      !isKeychainProduct &&
+      !isCardHolderProduct &&
+      !isComboProduct &&
+      pName.includes('pen'));
+
+  switch (catSlug) {
+    case 'personalized-pens':
+      return isSinglePenProduct;
+    case 'premium-metal-pens':
+      return (
+        pCatId === 'cat-metal-pens' ||
+        (isSinglePenProduct &&
+          (pName.includes('metal') ||
+            pName.includes('brass') ||
+            pName.includes('rollerball') ||
+            pName.includes('lotus') ||
+            pName.includes('rose gold')))
+      );
+    case 'customized-diaries':
+      return (
+        pCatId === 'cat-diaries' ||
+        (isDiaryProduct &&
+          !isComboProduct &&
+          !pName.includes('pen') &&
+          !pName.includes('gift set'))
+      );
+    case 'diary-and-pen-gift-sets':
+      return (
+        pCatId === 'cat-gift-sets' ||
+        (isDiaryProduct && pName.includes('pen') && !isCardHolderProduct)
+      );
+    case 'corporate-gifts':
+      return (
+        pCatId === 'cat-corporate' ||
+        pSku.includes('corp') ||
+        isComboProduct
+      );
+    case 'stylus-pens-accessories':
+      return (
+        pCatId === 'cat-stylus' ||
+        pName.includes('stylus') ||
+        (p.shortDescription || '').toLowerCase().includes('stylus')
+      );
+    case 'keychain':
+      return (
+        pCatId === 'cat-keychain' ||
+        (isKeychainProduct && !pName.includes('pen'))
+      );
+    case 'pen-and-keychain':
+      return (
+        pCatId === 'cat-pen-keychain' ||
+        (isKeychainProduct && pName.includes('pen'))
+      );
+    case 'cards-holder':
+      return (
+        pCatId === 'cat-cards-holder' ||
+        pCatId === 'cat-card-holder' ||
+        (isCardHolderProduct && !isDiaryProduct && !pName.includes('pen'))
+      );
+    case 'pen-diary-and-card-holder':
+      return (
+        pCatId === 'cat-pen-diary-card' ||
+        (isCardHolderProduct && isDiaryProduct)
+      );
+    case 'combo-gift-sets':
+      return (
+        pCatId === 'cat-combo-gift-sets' ||
+        pCatId === 'cat-combo-sets' ||
+        isComboProduct
+      );
+    default:
+      return false;
+  }
 }

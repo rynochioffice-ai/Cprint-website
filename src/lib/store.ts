@@ -11,8 +11,8 @@ const CART_STORAGE_KEY = 'rynochi_cart_items_v1';
 const COUPON_STORAGE_KEY = 'rynochi_coupon_v1';
 const ORDERS_STORAGE_KEY = 'rynochi_orders_v1';
 const PRODUCTS_STORAGE_KEY = 'rynochi_products_v3';
-const CATEGORIES_STORAGE_KEY = 'rynochi_categories_v4';
-const SETTINGS_STORAGE_KEY = 'rynochi_settings_v1';
+const CATEGORIES_STORAGE_KEY = 'rynochi_categories_v5';
+const SETTINGS_STORAGE_KEY = 'rynochi_settings_v2';
 
 // Module-level shared memory cache + in-flight request deduplication
 // Eliminates redundant /api/products & WebSocket storms across Navbar, Footer, Category & Product cards
@@ -436,9 +436,9 @@ async function fetchSharedSettings(force = false): Promise<WebsiteSettings | nul
           supportEmail: data.support_email || 'rynochioffice@gmail.com',
           supportPhone: data.support_phone || '+91 72773 38436',
           officeAddress: data.office_address || '',
-          shippingFee: Number(data.shipping_fee || 99),
-          freeShippingThreshold: Number(data.free_shipping_threshold || 999),
-          taxRatePercent: Number(data.tax_rate_percent || 18),
+          shippingFee: Number(data.shipping_fee ?? 80),
+          freeShippingThreshold: Number(data.free_shipping_threshold ?? 499),
+          taxRatePercent: Number(data.tax_rate_percent ?? 18),
           razorpayEnabled: data.razorpay_enabled !== false,
           codEnabled: data.cod_enabled === true,
           socialLinks: data.social_links || INITIAL_SETTINGS.socialLinks,

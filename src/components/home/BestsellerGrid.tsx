@@ -1,14 +1,22 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { doesProductBelongToCategory } from '@/lib/categorySpecs';
 import { useLiveProducts, useLiveCategories } from '@/lib/store';
 import ProductCard from '../product/ProductCard';
 
 export const BestsellerGrid: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<string>('all');
-  const { products: filteredProducts } = useLiveProducts(activeCategory);
+  const { allProducts } = useLiveProducts();
   const { categories } = useLiveCategories();
+
+  const filteredProducts = useMemo(() => {
+    if (activeCategory === 'all') return allProducts;
+    const cat = categories.find((c) => c.id === activeCategory);
+    if (!cat) return allProducts.filter((p) => p.categoryId === activeCategory);
+    return allProducts.filter((p) => doesProductBelongToCategory(p, cat));
+  }, [allProducts, categories, activeCategory]);
 
   return (
     <section id="shop" className="py-24 bg-[#F8F2E3]">

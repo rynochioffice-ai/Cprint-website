@@ -28,7 +28,7 @@ export default function ShippingPolicyPage() {
           <section className="space-y-2">
             <h2 className="text-lg font-serif font-bold text-white">2. Shipping Charges</h2>
             <p>
-              We provide <strong>Complimentary Free Express Shipping</strong> across all serviceable Indian pincodes on orders with a subtotal above ₹999. For orders below this threshold, a flat nominal delivery fee of ₹99 applies.
+              We provide <strong>Complimentary Free Express Shipping</strong> across all serviceable Indian pincodes on orders with a subtotal of ₹499 and above. For orders below ₹499, a flat nominal delivery fee of ₹80 applies.
             </p>
           </section>
 

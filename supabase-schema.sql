@@ -107,8 +107,8 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
   support_email TEXT DEFAULT 'rynochioffice@gmail.com',
   support_phone TEXT DEFAULT '+91 72773 38436',
   office_address TEXT,
-  shipping_fee NUMERIC DEFAULT 99,
-  free_shipping_threshold NUMERIC DEFAULT 999,
+  shipping_fee NUMERIC DEFAULT 80,
+  free_shipping_threshold NUMERIC DEFAULT 499,
   tax_rate_percent NUMERIC DEFAULT 18,
   razorpay_enabled BOOLEAN DEFAULT TRUE,
   cod_enabled BOOLEAN DEFAULT FALSE,
@@ -181,7 +181,7 @@ END $$;
 
 -- 5. Seed Initial Categories
 INSERT INTO public.categories (id, name, slug, description, image_url, product_count, display_order, is_active)
-VALUES ('cat-pens', 'Personalized Pens', 'personalized-pens', 'Everyday writing instruments engraved with a name or message.', '/images/products-optimized/1.png', 12, 1, TRUE)
+VALUES ('cat-pens', 'Personalized Pens', 'personalized-pens', 'Everyday writing instruments engraved with a name or message.', '/images/products-optimized/2.png', 12, 1, TRUE)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   slug = EXCLUDED.slug,
@@ -191,7 +191,7 @@ ON CONFLICT (id) DO UPDATE SET
   display_order = EXCLUDED.display_order,
   is_active = EXCLUDED.is_active;
 INSERT INTO public.categories (id, name, slug, description, image_url, product_count, display_order, is_active)
-VALUES ('cat-metal-pens', 'Premium Metal Pens', 'premium-metal-pens', 'Weighty, polished finishes made to be kept and noticed.', '/images/products-optimized/2.png', 8, 2, TRUE)
+VALUES ('cat-metal-pens', 'Premium Metal Pens', 'premium-metal-pens', 'Weighty, polished finishes made to be kept and noticed.', '/images/products-optimized/16.png', 8, 2, TRUE)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   slug = EXCLUDED.slug,
@@ -201,7 +201,7 @@ ON CONFLICT (id) DO UPDATE SET
   display_order = EXCLUDED.display_order,
   is_active = EXCLUDED.is_active;
 INSERT INTO public.categories (id, name, slug, description, image_url, product_count, display_order, is_active)
-VALUES ('cat-diaries', 'Customized Diaries', 'customized-diaries', 'Leather-finish diaries with a name plate that is yours alone.', '/images/products-optimized/3.png', 10, 3, TRUE)
+VALUES ('cat-diaries', 'Customized Diaries', 'customized-diaries', 'Leather-finish diaries with a name plate that is yours alone.', '/images/products-optimized/1 (2).png', 10, 3, TRUE)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   slug = EXCLUDED.slug,
@@ -211,7 +211,7 @@ ON CONFLICT (id) DO UPDATE SET
   display_order = EXCLUDED.display_order,
   is_active = EXCLUDED.is_active;
 INSERT INTO public.categories (id, name, slug, description, image_url, product_count, display_order, is_active)
-VALUES ('cat-gift-sets', 'Diary & Pen Gift Sets', 'gift-sets', 'A diary and pen, boxed and ready to gift.', '/images/products-optimized/6.png', 15, 4, TRUE)
+VALUES ('cat-gift-sets', 'Diary & Pen Gift Sets', 'diary-and-pen-gift-sets', 'A diary and pen, boxed and ready to gift.', '/images/products/diary-pen-giftset-box.jpg', 15, 4, TRUE)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   slug = EXCLUDED.slug,
@@ -221,7 +221,7 @@ ON CONFLICT (id) DO UPDATE SET
   display_order = EXCLUDED.display_order,
   is_active = EXCLUDED.is_active;
 INSERT INTO public.categories (id, name, slug, description, image_url, product_count, display_order, is_active)
-VALUES ('cat-corporate', 'Corporate Gifts', 'corporate-gifts', 'Branded sets for clients, teams, launches and festivals.', '/images/products-optimized/5.png', 14, 5, TRUE)
+VALUES ('cat-corporate', 'Corporate Gifts', 'corporate-gifts', 'Branded sets for clients, teams, launches and festivals.', '/images/categories/corporate-gifts.jpg', 14, 5, TRUE)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   slug = EXCLUDED.slug,
@@ -231,7 +231,7 @@ ON CONFLICT (id) DO UPDATE SET
   display_order = EXCLUDED.display_order,
   is_active = EXCLUDED.is_active;
 INSERT INTO public.categories (id, name, slug, description, image_url, product_count, display_order, is_active)
-VALUES ('cat-stylus', 'Stylus Pens & Accessories', 'stylus-pens', 'Touch-tip pens and engraved desk essentials.', '/images/products-optimized/7.png', 9, 6, TRUE)
+VALUES ('cat-stylus', 'Stylus Pens & Accessories', 'stylus-pens-accessories', 'Touch-tip pens and engraved desk essentials.', '/images/products/pen-emerald-prestige-stylus.jpg', 9, 6, TRUE)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   slug = EXCLUDED.slug,
@@ -555,10 +555,10 @@ INSERT INTO public.store_settings (
   whatsapp_number, support_email, support_phone, office_address,
   shipping_fee, free_shipping_threshold, tax_rate_percent, razorpay_enabled, cod_enabled, social_links
 ) VALUES (
-  'default', 'RYNOCHI', '/images/brand/rynochi-gold-logo.png', '✨ FREE ALL-INDIA SHIPPING ON ORDERS ABOVE ₹999 • COMPLIMENTARY LASER ENGRAVING • ZERO DEFECT GUARANTEE',
+  'default', 'RYNOCHI', '/images/brand/rynochi-gold-logo.png', '✨ FREE ALL-INDIA SHIPPING ON ORDERS ABOVE ₹499 • COMPLIMENTARY LASER ENGRAVING • ZERO DEFECT GUARANTEE',
   TRUE, '917277338436', 'rynochioffice@gmail.com',
-  '+91 72773 38436', 'T371-FAST FLOR CHAMELIN ROAD KAROL BAGH DELHI-110006 NEW DELHI DELHI 110006 India', 99,
-  999, 18, TRUE,
+  '+91 72773 38436', 'T371-FAST FLOR CHAMELIN ROAD KAROL BAGH DELHI-110006 NEW DELHI DELHI 110006 India', 80,
+  499, 18, TRUE,
   FALSE, '{"instagram":"https://www.instagram.com/rynochi__eye_wear?utm_source=qr&srtk=MTB0MDVyMzd5anJsOQ==","facebook":"https://www.facebook.com/share/19ca1jff5P/","youtube":"http://youtube.com/@rynochi-p?si=8yDkeTxuhbS1fZQ3","whatsapp":"https://wa.me/917277338436?text=Hello%20RYNOCHI,%20I%20have%20an%20enquiry","amazonStore":"https://www.amazon.in/storefront?me=A199V62RGC67K7&ref_=ssf_share","linkedin":"https://linkedin.com/company/rynochi","twitter":"https://twitter.com/rynochi"}'::jsonb
 ) ON CONFLICT (id) DO UPDATE SET
   business_name = EXCLUDED.business_name,

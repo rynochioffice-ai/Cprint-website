@@ -9,8 +9,8 @@ export interface PricingRules {
 }
 
 export const DEFAULT_PRICING_RULES: PricingRules = {
-  shippingFee: 99,
-  freeShippingThreshold: 999,
+  shippingFee: 80,
+  freeShippingThreshold: 499,
   taxRatePercent: 18,
 };
 

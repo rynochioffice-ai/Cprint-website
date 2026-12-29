@@ -15,12 +15,14 @@ function testPricingCalculations() {
   const customizationTotal = customizationFee * quantity;
   const grossSubtotal = subtotal + customizationTotal;
   const tax = Math.round(grossSubtotal * 0.18);
-  const shippingFee = grossSubtotal >= 999 ? 0 : 99;
+  const shippingFee = grossSubtotal >= 499 ? 0 : 80;
   const finalTotal = grossSubtotal + shippingFee;
 
   assert.strictEqual(subtotal, 5697, 'Subtotal should be unitPrice * quantity');
   assert.strictEqual(customizationTotal, 450, 'Customization total should match fee * quantity');
-  assert.strictEqual(shippingFee, 0, 'Orders over ₹999 must qualify for free shipping');
+  assert.strictEqual(shippingFee, 0, 'Orders of ₹499 or more must qualify for free shipping');
+  const belowThresholdFee = 449 >= 499 ? 0 : 80;
+  assert.strictEqual(belowThresholdFee, 80, 'Orders below ₹499 must carry ₹80 shipping charge');
   assert.strictEqual(finalTotal, 6147, 'Final total must accurately sum goods + customization + shipping');
   console.log('✓ Pricing, GST, and Free Shipping threshold calculations passed.');
 }

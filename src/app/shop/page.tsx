@@ -4,7 +4,7 @@ import React, { useState, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Search, Filter, SlidersHorizontal, ArrowUpDown, Sparkles, X } from 'lucide-react';
 import ProductCard from '@/components/product/ProductCard';
-import { isPenProductOrCategory } from '@/lib/categorySpecs';
+import { doesProductBelongToCategory, isPenProductOrCategory } from '@/lib/categorySpecs';
 import { useLiveProducts, useLiveCategories } from '@/lib/store';
 import { Product } from '@/lib/types';
 
@@ -34,26 +34,7 @@ function ShopContent() {
           (c) => c.id === selectedCategory || c.slug === selectedCategory
         );
         if (cat) {
-          const matchDirect = product.categoryId === cat.id || product.categoryName === cat.name;
-          if (!matchDirect) {
-            const catSlug = cat.slug;
-            const pName = (product.name || '').toLowerCase();
-            const pCat = (product.categoryName || '').toLowerCase();
-            let matchesGroup = false;
-            if (catSlug === 'personalized-pens') matchesGroup = pCat.includes('pen') || pName.includes('pen');
-            else if (catSlug === 'premium-metal-pens') matchesGroup = pName.includes('metal') || pName.includes('gold') || pName.includes('carbon') || pName.includes('rollerball');
-            else if (catSlug === 'customized-diaries') matchesGroup = pCat.includes('diary') || pName.includes('diary') || pName.includes('journal');
-            else if (catSlug === 'diary-and-pen-gift-sets') matchesGroup = (pName.includes('diary') && pName.includes('pen')) || pCat.includes('gift') || pName.includes('journal');
-            else if (catSlug === 'corporate-gifts') matchesGroup = pName.includes('corporate') || pName.includes('gift') || pName.includes('hamper') || product.isCustomizable;
-            else if (catSlug === 'stylus-pens-accessories') matchesGroup = pName.includes('stylus') || pName.includes('keychain') || (product.shortDescription || '').toLowerCase().includes('phone');
-            else if (catSlug === 'keychain') matchesGroup = pCat.includes('keychain') || pName.includes('keychain');
-            else if (catSlug === 'pen-and-keychain') matchesGroup = pCat.includes('pen') || pName.includes('pen') || pName.includes('keychain');
-            else if (catSlug === 'cards-holder') matchesGroup = pCat.includes('card') || pName.includes('card');
-            else if (catSlug === 'pen-diary-and-card-holder') matchesGroup = pCat.includes('diary') || pName.includes('diary') || pName.includes('card') || pName.includes('journal');
-            else if (catSlug === 'combo-gift-sets') matchesGroup = pCat.includes('gift') || pName.includes('gift') || pName.includes('hamper') || pName.includes('set');
-
-            if (!matchesGroup) return false;
-          }
+          if (!doesProductBelongToCategory(product, cat)) return false;
         } else if (product.categoryId !== selectedCategory) {
           return false;
         }
@@ -235,7 +216,7 @@ function ShopContent() {
                   >
                     <span>{cat.name}</span>
                     <span>
-                      {allProducts.filter((p) => p.categoryId === cat.id).length}
+                      {allProducts.filter((p) => doesProductBelongToCategory(p, cat)).length}
                     </span>
                   </button>
                 ))}
